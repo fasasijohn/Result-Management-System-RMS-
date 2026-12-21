@@ -1,0 +1,12 @@
+{
+  "scripts": {
+    "install": "cd .. && npm install && cd tempo && npm install",
+    "start": "npm run dev"
+  },
+  "apps": [
+    {
+      "appDir": ".",
+      "start": "npx vite --port=${APP_PORT} --strictPort"
+    }
+  ]
+}
