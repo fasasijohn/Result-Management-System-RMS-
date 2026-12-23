@@ -1,4 +1,3 @@
-import type { TempoPage, TempoStoryboard } from 'tempo-sdk';
 import { Heart, Search, MessageCircle, Calendar } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/design-system/primitives/Button';
@@ -14,12 +13,7 @@ import {
   FONT_MONO,
   DARK,
 } from '@/design-system/canvas-chrome';
-
-const page: TempoPage = {
-  name: "01 · Template",
-};
-
-export default page;
+import { Canvas, Storyboard } from "tempo-sdk/canvas";
 
 /* ── Skeleton helpers (Loading row + page-level state) ────────────── */
 
@@ -96,18 +90,6 @@ function SkBookingCard() {
 }
 
 /* ── 00 · Cover ──────────────────────────────────────────────────── */
-export const Cover: TempoStoryboard = {
-  render: () => (
-    <CanvasCover
-      workspace="Workspace · 02"
-      slug="template.svg"
-      title="Template."
-      description="Boilerplate for new canvases. Copy this file as a starting point — it shows the cover, anatomy, and usage patterns that every other canvas in this workspace follows."
-    />
-  ),
-  name: "00 · Cover",
-  layout: { x: -169, y: 0, width: 1406, height: 351, intrinsicSizing: "root-element" },
-};
 
 /* ── Page groups — each a vertical column of states (UI3 templates style) ── */
 
@@ -237,8 +219,7 @@ function GroupHeader({ index, title, subtext }: { index: string; title: string; 
 }
 
 /* 02 · HomePage — the default page */
-export const HomePageGroup: TempoStoryboard = {
-  render: () => (
+const HomePageGroup = () => (
     <div className="w-[1168px]" style={groupShell}>
       <GroupHeader
         index="02 · Page"
@@ -267,14 +248,10 @@ export const HomePageGroup: TempoStoryboard = {
         <Frame route="/"><HomePage /></Frame>
       </SectionBlock>
     </div>
-  ),
-  name: "02 · HomePage",
-  layout: { x: 1330, y: 0, width: 1168, height: 1743, intrinsicSizing: "root-element" },
-};
+  );
 
 /* 03 · SearchPage — directory */
-export const SearchPageGroup: TempoStoryboard = {
-  render: () => (
+const SearchPageGroup = () => (
     <div className="w-[1168px]" style={groupShell}>
       <GroupHeader
         index="03 · Page"
@@ -336,14 +313,10 @@ export const SearchPageGroup: TempoStoryboard = {
         </Frame>
       </SectionBlock>
     </div>
-  ),
-  name: "03 · SearchPage",
-  layout: { x: 2548, y: 0, width: 1168, height: 2239, intrinsicSizing: "root-element" },
-};
+  );
 
 /* 04 · ListingDetailPage */
-export const ListingDetailPageGroup: TempoStoryboard = {
-  render: () => (
+const ListingDetailPageGroup = () => (
     <div className="w-[1168px]" style={groupShell}>
       <GroupHeader
         index="04 · Page"
@@ -372,14 +345,10 @@ export const ListingDetailPageGroup: TempoStoryboard = {
         <Frame route="/listing/lst-001" path="/listing/:id"><ListingDetailPage /></Frame>
       </SectionBlock>
     </div>
-  ),
-  name: "04 · ListingDetailPage",
-  layout: { x: 3766, y: 0, width: 1168, height: 1743, intrinsicSizing: "root-element" },
-};
+  );
 
 /* 05 · TripsPage */
-export const TripsPageGroup: TempoStoryboard = {
-  render: () => (
+const TripsPageGroup = () => (
     <div className="w-[1168px]" style={groupShell}>
       <GroupHeader
         index="05 · Page"
@@ -412,14 +381,10 @@ export const TripsPageGroup: TempoStoryboard = {
         </Frame>
       </SectionBlock>
     </div>
-  ),
-  name: "05 · TripsPage",
-  layout: { x: 4984, y: 0, width: 1168, height: 1247, intrinsicSizing: "root-element" },
-};
+  );
 
 /* 06 · MessagesPage */
-export const MessagesPageGroup: TempoStoryboard = {
-  render: () => (
+const MessagesPageGroup = () => (
     <div className="w-[1168px]" style={groupShell}>
       <GroupHeader
         index="06 · Page"
@@ -452,14 +417,10 @@ export const MessagesPageGroup: TempoStoryboard = {
         </Frame>
       </SectionBlock>
     </div>
-  ),
-  name: "06 · MessagesPage",
-  layout: { x: 6202, y: 0, width: 1168, height: 1247, intrinsicSizing: "root-element" },
-};
+  );
 
 /* 07 · WishlistsPage */
-export const WishlistsPageGroup: TempoStoryboard = {
-  render: () => (
+const WishlistsPageGroup = () => (
     <div className="w-[1168px]" style={groupShell}>
       <GroupHeader
         index="07 · Page"
@@ -499,7 +460,54 @@ export const WishlistsPageGroup: TempoStoryboard = {
         </Frame>
       </SectionBlock>
     </div>
-  ),
-  name: "07 · WishlistsPage",
-  layout: { x: 7420, y: 0, width: 1168, height: 1743, intrinsicSizing: "root-element" },
-};
+  );
+
+export default function TemplateCanvas() {
+  return (
+    <Canvas name="01 · Template">
+      <Storyboard
+        id="Cover"
+        name="00 · Cover"
+        component={CanvasCover}
+        props={{ workspace: "Workspace · 02", slug: "template.svg", title: "Template.", description: "Boilerplate for new canvases. Copy this file as a starting point — it shows the cover, anatomy, and usage patterns that every other canvas in this workspace follows." }}
+        layout={{ x: -169, y: 0, width: 1406, height: 351, intrinsicSizing: "root-element" }}
+      />
+      <Storyboard
+        id="HomePageGroup"
+        name="02 · HomePage"
+        component={HomePageGroup}
+        layout={{ x: 1330, y: 0, width: 1168, height: 1743, intrinsicSizing: "root-element" }}
+      />
+      <Storyboard
+        id="SearchPageGroup"
+        name="03 · SearchPage"
+        component={SearchPageGroup}
+        layout={{ x: 2548, y: 0, width: 1168, height: 2239, intrinsicSizing: "root-element" }}
+      />
+      <Storyboard
+        id="ListingDetailPageGroup"
+        name="04 · ListingDetailPage"
+        component={ListingDetailPageGroup}
+        layout={{ x: 3766, y: 0, width: 1168, height: 1743, intrinsicSizing: "root-element" }}
+      />
+      <Storyboard
+        id="TripsPageGroup"
+        name="05 · TripsPage"
+        component={TripsPageGroup}
+        layout={{ x: 4984, y: 0, width: 1168, height: 1247, intrinsicSizing: "root-element" }}
+      />
+      <Storyboard
+        id="MessagesPageGroup"
+        name="06 · MessagesPage"
+        component={MessagesPageGroup}
+        layout={{ x: 6202, y: 0, width: 1168, height: 1247, intrinsicSizing: "root-element" }}
+      />
+      <Storyboard
+        id="WishlistsPageGroup"
+        name="07 · WishlistsPage"
+        component={WishlistsPageGroup}
+        layout={{ x: 7420, y: 0, width: 1168, height: 1743, intrinsicSizing: "root-element" }}
+      />
+    </Canvas>
+  );
+}

@@ -33,3 +33,4 @@ tempo/dist/
 
 # App-generated local SDK metadata
 /.tempo/
+tempo/prebuilt/
