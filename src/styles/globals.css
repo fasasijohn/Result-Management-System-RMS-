@@ -1985,6 +1985,84 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .app-body, .sidebar .nav-item, .sidebar .nav-item > span:not(.nav-count), .sidebar .school-switch > div:nth-child(2), .sidebar .sidebar-foot > div:nth-child(2) { transition: none; }
 }
 
+/* Overview: size the silver illustrations against their cards as the rail opens. */
+.stats-grid { gap: 14px; }
+.stat-card {
+  container-type: inline-size;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 112px;
+  padding: 16px 18px 16px 20px;
+  background: radial-gradient(ellipse 56% 125% at 93% 8%, rgb(195 207 225 / 9%), transparent),
+              linear-gradient(165deg, #1d2025, #14161a);
+}
+.stat-card .eyebrow { color: #b3bbc7; font-size: 10.5px; letter-spacing: .075em; }
+.stat-copy strong { margin-top: 4px; font-size: clamp(26px, 12cqi, 32px); line-height: 1.1; white-space: nowrap; }
+.stat-copy strong span { margin-left: 2px; color: #bcc3ce; font-size: .72em; font-weight: 500; }
+.stat-meta { color: #a0a9b7; font-size: 12px; font-weight: 500; white-space: normal; }
+.stat-illustration {
+  width: clamp(48px, 29cqi, 80px);
+  height: auto;
+  flex-shrink: 0;
+  filter: drop-shadow(0 5px 4px rgb(0 0 0 / 36%));
+}
+@container (max-width: 205px) {
+  .stat-card .eyebrow { font-size: 10px; letter-spacing: .04em; }
+  .stat-meta { font-size: 11px; }
+}
+@media (min-width: 1101px) and (max-width: 1260px), (max-width: 680px) {
+  .stat-card { gap: 6px; padding-inline: 14px; }
+}
+@media (max-width: 600px) {
+  .stats-grid { grid-template-columns: 1fr; gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat-card, .stat-card:hover { transform: none; transition: none; }
+}
+
+/* Refinement pass — saved permanently (.refinements on .app-shell).
+   Content surfaces only: the sidebar and all typography are intentionally untouched. */
+.app-shell.refinements { min-height: 0; }
+.app-shell.refinements .contextbar { border-radius: 12px; }
+.app-shell.refinements .screen-content:has(.stats-grid) .section-heading { border-radius: 14px; }
+.app-shell.refinements .screen-content:has(.stats-grid) .section-heading::after { opacity: .45; }
+.app-shell.refinements .stat-card { border-radius: 12px; }
+.app-shell.refinements .stat-card:hover { transform: none; }
+.app-shell.refinements .panel, .app-shell.refinements .grid-panel { border-radius: 12px; }
+.app-shell.refinements .attention-inline { border-radius: 8px; }
+.app-shell.refinements .button-secondary { box-shadow: none; }
+.app-shell.refinements .mini-progress i { background: #c9cdd3; box-shadow: none; }
+.app-shell.refinements .bar-track i, .app-shell.refinements .grade-track i { background: #aeb6c4; box-shadow: none; }
+.app-shell.refinements .score-table tbody tr:nth-child(n) .student-initials,
+.app-shell.refinements .data-table tbody tr:nth-child(n) .student-initials {
+  background: #23262c; color: #dfe4ea; border-color: rgb(255 255 255 / 10%); box-shadow: none;
+}
+.app-shell.refinements .subject-tab.active {
+  background: #343943; color: #fff; border-color: rgb(255 255 255 / 16%); box-shadow: none;
+}
+.app-shell.refinements .subject-tab.active small { color: #aeb6c4; }
+.app-shell.refinements .grid-panel { background: #14161a; backdrop-filter: none; }
+.app-shell.refinements:has(.score-table) .screen-content,
+.app-shell.refinements:has(.results-table) .screen-content { background: rgb(10 11 13 / 45%); }
+.app-shell.refinements .grid-panel-top { overflow-x: auto; scrollbar-width: thin; }
+.app-shell.refinements .subject-tabs { flex-wrap: nowrap; }
+.app-shell.refinements .subject-tab { flex: 0 0 auto; }
+.app-shell.refinements .screen-content.score-screen { padding-top: 12px; }
+/* Remaining refinements — still gated by .refinements; sidebar/typography untouched. */
+.app-shell.refinements .screen-content { overscroll-behavior: contain; }
+.app-shell.refinements .grid-table-wrap { max-height: none; min-height: 0; overscroll-behavior: contain; }
+.advanced-details { border-top: 1px solid rgb(255 255 255 / 7%); padding-top: 10px; }
+.advanced-details summary { cursor: pointer; color: #a0a9b7; font-weight: 650; padding: 2px 0 4px; }
+.advanced-details .key-value-list { margin-top: 4px; }
+
+/* Entry Mode gets the same refinement pass (separate page, same toggle). */
+.entry-mode-page.refinements { background: rgb(10 11 13 / 45%); }
+.entry-mode-page.refinements .grid-panel { border-radius: 12px; background: #14161a; backdrop-filter: none; }
+.entry-mode-page.refinements .entry-mode-content .grid-table-wrap { max-height: none; min-height: 0; overscroll-behavior: contain; }
+.entry-mode-page.refinements .score-table tbody tr:nth-child(n) .student-initials { background: #23262c; color: #dfe4ea; border-color: rgb(255 255 255 / 10%); box-shadow: none; }
+.entry-mode-page.refinements .button-secondary { box-shadow: none; }
+
 @media print {
   body, .app-shell { min-height: 0; height: auto; overflow: visible; background: white; animation: none; }
   body::before { display: none; }

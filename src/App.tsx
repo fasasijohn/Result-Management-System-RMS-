@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { RequestUnlock, UnlockRequestList, type UnlockRequest } from "./UnlockRequests";
+import { BackupIcon, PassRateIcon, ResultsIcon, StudentsIcon } from "./OverviewIcons";
 import {
   Activity, TriangleAlert, Archive, ArrowLeft, ArrowRight, ArrowUpRight,
   BarChart3, Check, ChevronDown,
@@ -45,10 +46,10 @@ function initials(name: string) {
   return name.split(/[ ,]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("");
 }
 
-function StatCard({ label, value, meta, icon: Icon, tone = "default" }: { label: string; value: string; meta: string; icon: typeof Users; tone?: "default" | "good" | "warning" }) {
+function StatCard({ label, value, meta, icon }: { label: string; value: React.ReactNode; meta: string; icon: React.ReactNode }) {
   return <article className="stat-card">
-    <div className={`stat-icon ${tone}`}><Icon size={17} strokeWidth={1.8} /></div>
     <div className="stat-copy"><span className="eyebrow">{label}</span><strong className="tabular">{value}</strong><span className="stat-meta">{meta}</span></div>
+    {icon}
   </article>;
 }
 
@@ -113,6 +114,7 @@ export default function App() {
   const [railOpen, setRailOpen] = useState(false);
   const railCloseTimer = useRef<number | undefined>(undefined);
   const [backupBusy, setBackupBusy] = useState(false);
+  const refinements = true;
 
   // Score entry always works on one subject; "all" only applies to Results.
   const entrySubject: SubjectId = screen === "entryMode" || subject === "all" ? "math" : subject;
@@ -121,7 +123,6 @@ export default function App() {
   const contextLocked = isFinal || screen === "locked";
   const totalMissing = useMemo(() => students.reduce((count, student) => count + SUBJECTS.reduce((subjectCount, item) => subjectCount + student.scores[item.id].filter((mark) => mark === null).length, 0), 0), [students]);
   const pendingUnlockCount = unlockRequests.filter((request) => request.status === "Pending").length;
-  const completeSubjectRows = useMemo(() => students.reduce((count, student) => count + SUBJECTS.reduce((subtotal, item) => subtotal + (getTotal(student.scores[item.id]) === null ? 0 : 1), 0), 0), [students]);
   const resultRows = useMemo(() => {
     // Ranking is judged on the one-decimal value shown in the table, so
     // scores that display alike share a position even if their raw sums
@@ -152,8 +153,6 @@ export default function App() {
       return { ...row, position: row.score === null ? "—" : String(position), tie };
     });
   }, [students, subject, basis]);
-  const allCompleteResults = useMemo(() => students.flatMap((student) => SUBJECTS.map((item) => ({ student, total: getTotal(student.scores[item.id]), subject: item }))).filter((row) => row.total !== null), [students]);
-  const passRate = allCompleteResults.length ? Math.round(allCompleteResults.filter((row) => row.total! >= 50).length / allCompleteResults.length * 100) : 0;
   const mathRows = students.map((student) => ({ student, total: getTotal(student.scores.math) })).filter((row) => row.total !== null);
   const gradeCounts = ["A", "B", "C", "D", "E", "F"].map((grade) => ({ grade, count: mathRows.filter((row) => getGrade(row.total) === grade).length }));
   const lowestStudent = [...mathRows].sort((a, b) => a.total! - b.total!)[0];
@@ -264,7 +263,7 @@ export default function App() {
   const mainTitle = SCREEN_TITLES[screen];
   const activeNav = screen === "final" ? "draft" : screen === "locked" ? "entry" : screen;
 
-  if (screen === "entryMode") return <div className="entry-mode-page">
+  if (screen === "entryMode") return <div className={`entry-mode-page${refinements ? " refinements" : ""}`}>
     <header className="entry-mode-header"><div className="brand-mark small">G</div><div><strong>Grace Model School</strong><span>Primary 5 · Term 2 · Mathematics</span></div><span className="entry-mode-badge">Entry mode</span><button type="button" className="icon-button" onClick={() => navigate("overview")} aria-label="Exit entry mode"><X size={18} /></button></header>
     <main className="entry-mode-content"><SectionHeading title="Mathematics score entry" lede="Enter marks for this class only. Your work is saved on this device." action={<span className="saved-pill"><span className="saved-pill-icon"><Check size={11} strokeWidth={3} /></span>Saved just now</span>} />
       <div className="unlock-entry-action"><span className="unlock-entry-icon"><LockKeyhole size={15} /></span><span>Need to correct locked results? Your class teacher must approve reopening.</span><SecondaryButton icon={LockKeyhole} onClick={() => setShowUnlockRequest(true)}>Request unlock</SecondaryButton></div>
@@ -274,7 +273,7 @@ export default function App() {
     </main>{showUnlockRequest && <RequestUnlock onClose={() => setShowUnlockRequest(false)} onSend={request => setUnlockRequests(current => [request, ...current])} />}{toast && <Toast message={toast} />}
   </div>;
 
-  return <div data-tempo-locked="true" className={`app-shell ${screen === "locked" ? "locked-shell" : ""}`}>
+  return <div data-tempo-locked="true" className={`app-shell ${refinements ? "refinements" : ""} ${screen === "locked" ? "locked-shell" : ""}`}>
     <header className="titlebar">
       <div className="titlebar-brand"><div className="brand-mark">G</div><div className="titlebar-copy"><strong>Grace Results</strong><span>Grace Model School</span></div></div>
       <div className="titlebar-actions"><span className="license-caption"><ShieldCheck size={14} /> Licensed school copy</span><button type="button" className="titlebar-icon" aria-label="Settings" onClick={() => navigate("foundation")}><Settings2 size={16} /></button><button type="button" className="titlebar-icon" aria-label="More options" onClick={() => setToast("Settings are saved on this device") }><MoreHorizontal size={18} /></button><span className="window-control">—</span><span className="window-control">□</span><span className="window-close">×</span></div>
@@ -291,11 +290,11 @@ export default function App() {
         <div className="sidebar-foot"><div className="avatar">MB</div><div><strong>Mrs. Bello</strong><span>School administrator</span></div><MoreHorizontal size={17} /></div>
       </aside>
       <main className="main-column">
-        <div className="contextbar"><div className="context-title"><button className="mobile-menu" type="button" onClick={() => setToast("Navigation is available in the left menu") } aria-label="Open navigation"><Menu size={17} /></button><span>{mainTitle}</span><span className="context-divider" /><span className="term-chip">2026/27 <ChevronDown size={12} /> Term 2 of 3</span></div><div className="context-status"><Tag tone={contextLocked ? "locked" : "draft"}>{contextLocked ? <><Lock size={16} /> Locked · Final</> : <><DraftPen size={16} /> Draft</>}</Tag><span className="context-saved"><Check size={14} /> Saved {backupAt === "14 Dec 2026 · 8:42 PM" ? "3:41:08 PM" : "just now"}</span><button type="button" className="backup-pill" onClick={() => navigate("backup")}>{backupBusy ? <><SpinnerBold size={16} className="spin" /><span>Backing up…</span></> : <><Cloud size={16} /><span>Backed up</span></>}</button></div></div>
+        <div className="contextbar"><div className="context-title"><button className="mobile-menu" type="button" onClick={() => setToast("Navigation is available in the left menu") } aria-label="Open navigation"><Menu size={17} /></button><span>{mainTitle}</span><span className="context-divider" /><span className="term-chip">2026/27 <ChevronDown size={12} /> Term 2 of 3</span></div><div className="context-status"><Tag tone={contextLocked ? "locked" : "draft"}>{contextLocked ? <><Lock size={16} /> Locked · Final</> : <><DraftPen size={16} /> Draft</>}</Tag><span className="context-saved"><Check size={14} /> Saved {refinements ? "on this device" : backupAt === "14 Dec 2026 · 8:42 PM" ? "3:41:08 PM" : "just now"}</span><button type="button" className="backup-pill" onClick={() => navigate("backup")}>{backupBusy ? <><SpinnerBold size={16} className="spin" /><span>Backing up…</span></> : <><Cloud size={16} /><span>{refinements && backupAt === "14 Dec 2026 · 8:42 PM" ? "Back up" : "Backed up"}</span></>}</button></div></div>
         <div className={`screen-content ${screen === "entry" || screen === "locked" ? "score-screen" : ""}`}>
-          {screen === "overview" && <Overview students={students} passRate={passRate} completeSubjectRows={completeSubjectRows} totalMissing={totalMissing} navigate={navigate} />}
+          {screen === "overview" && <Overview students={students} totalMissing={totalMissing} locked={locked} refinements={refinements} backupAt={backupAt} navigate={navigate} />}
           {screen === "setup" && <SetupWizard step={wizardStep} setStep={setWizardStep} navigate={navigate} />}
-          {(screen === "entry" || screen === "locked") && <><SectionHeading title="Score entry" lede={<><span>Primary 5</span><span className="lede-dot">·</span><span>Term 2</span><span className="lede-dot">·</span><span>Type scores as you mark. Totals and grades update live.</span></>} action={<div className="density-control"><button type="button" className={density === "comfortable" ? "selected" : ""} onClick={() => setDensity("comfortable")}>Comfortable</button><button type="button" className={density === "compact" ? "selected" : ""} onClick={() => setDensity("compact")}>Compact</button></div>} />{isLockedGrid && <div className="locked-banner"><Lock size={16} /><div><strong>Term 2 is locked</strong><span>Scores are read-only after results are confirmed. This view preserves the signed record.</span></div><Tag tone="locked">Read only</Tag></div>}<ScoreGrid students={students} subject={entrySubject} onSubject={changeSubject} readOnly={isLockedGrid} density={density} activeCell={activeCell} setActiveCell={setActiveCell} updateMark={updateMark} setAbsent={setAbsent} clearMark={clearMark} statusMessage={statusMessage} totalMissing={totalMissing} />{screen === "locked" && <div className="annotation-note"><Lock size={14} /> Locked variant · the lock action becomes enabled once all missing cells are resolved in draft mode.</div>}</>}
+          {(screen === "entry" || screen === "locked") && <><SectionHeading title={refinements ? "Primary 5" : "Score entry"} lede={refinements ? "Enter scores below. Totals and grades update live." : <><span>Primary 5</span><span className="lede-dot">·</span><span>Term 2</span><span className="lede-dot">·</span><span>Type scores as you mark. Totals and grades update live.</span></>} action={<div className="density-control"><button type="button" className={density === "comfortable" ? "selected" : ""} onClick={() => setDensity("comfortable")}>Comfortable</button><button type="button" className={density === "compact" ? "selected" : ""} onClick={() => setDensity("compact")}>Compact</button></div>} />{isLockedGrid && <div className="locked-banner"><Lock size={16} /><div><strong>Term 2 is locked</strong><span>Scores are read-only after results are confirmed. This view preserves the signed record.</span></div><Tag tone="locked">Read only</Tag></div>}<ScoreGrid students={students} subject={entrySubject} onSubject={changeSubject} readOnly={isLockedGrid} density={density} activeCell={activeCell} setActiveCell={setActiveCell} updateMark={updateMark} setAbsent={setAbsent} clearMark={clearMark} statusMessage={statusMessage} totalMissing={totalMissing} />{screen === "locked" && <div className="annotation-note"><Lock size={14} /> Locked variant · the lock action becomes enabled once all missing cells are resolved in draft mode.</div>}</>}
           {screen === "results" && <Results students={students} rows={resultRows} basis={basis} setBasis={setBasis} subject={subject} onSubject={changeSubject} totalMissing={totalMissing} locked={locked} navigate={navigate} showLockConfirm={showLockConfirm} setShowLockConfirm={setShowLockConfirm} lockTerm={lockTerm} />}
           {screen === "results" && <UnlockRequestList requests={unlockRequests} locked={locked} lastLockedAt={lastLockedAt} onDecision={(id, decision, reply) => {
             const now = new Date().toISOString();
@@ -303,11 +302,11 @@ export default function App() {
             if (decision === "Approved" && locked) { setLocked(false); setToast("Term reopened · scores are draft"); }
             else setToast(decision === "Declined" ? "Request declined" : "Request marked already open");
           }} />}
-          {(screen === "draft" || screen === "final") && <ReportCard students={students} selected={selected} selectedStudent={selectedStudent} setSelectedStudent={setSelectedStudent} final={isFinal} onPrint={() => window.print()} onBatch={() => setToast("Demo preview · printing the whole class is not included yet") } />}
+          {(screen === "draft" || screen === "final") && <ReportCard students={students} selected={selected} selectedStudent={selectedStudent} setSelectedStudent={setSelectedStudent} final={isFinal} refinements={refinements} onPrint={() => window.print()} onBatch={() => setToast("Demo preview · printing the whole class is not included yet") } />}
           {screen === "students" && <StudentsScreen students={students} showImport={showImportSheet} setShowImport={setShowImportSheet} setToast={setToast} onViewReport={(id) => { setSelectedStudent(id); navigate("draft"); }} onUpdateStudent={(id, name, admission) => setStudents((current) => current.map((student) => student.id === id ? { ...student, name, admission } : student))} />}
           {screen === "analytics" && <Analytics students={students} threshold={threshold} setThreshold={setThreshold} />}
           {screen === "packages" && <PackagesScreen showSheet={showPackageSheet} setShowSheet={setShowPackageSheet} setToast={setToast} locked={locked} />}
-          {screen === "backup" && <BackupScreen backupAt={backupAt} onBackup={backupNow} showRestore={showRestoreSheet} setShowRestore={setShowRestoreSheet} setToast={setToast} />}
+          {screen === "backup" && <BackupScreen backupAt={backupAt} refinements={refinements} onBackup={backupNow} showRestore={showRestoreSheet} setShowRestore={setShowRestoreSheet} setToast={setToast} />}
           {screen === "help" && <HelpScreen copied={copied} onCopy={() => { setCopied(true); setToast("Support code copied: GRACE-P5-7K4D"); window.setTimeout(() => setCopied(false), 2200); }} setToast={setToast} />}
           {screen === "foundation" && <FoundationBoard />}
         </div>
@@ -317,19 +316,42 @@ export default function App() {
   </div>;
 }
 
-function Overview({ students, passRate, completeSubjectRows, totalMissing, navigate }: { students: Student[]; passRate: number; completeSubjectRows: number; totalMissing: number; navigate: (screen: ScreenKey) => void }) {
+function Overview({ students, totalMissing, locked, refinements, backupAt, navigate }: { students: Student[]; totalMissing: number; locked: boolean; refinements: boolean; backupAt: string; navigate: (screen: ScreenKey) => void }) {
+  const totalResults = students.length * SUBJECTS.length;
+  const results = students.flatMap(student => SUBJECTS.map(subject => getTotal(student.scores[subject.id])))
+    .filter((total): total is number => total !== null);
+  const passed = results.filter(total => total >= 50).length;
+  const passRate = results.length ? Math.round(passed / results.length * 100) : null;
+  const backupDownloaded = backupAt !== "14 Dec 2026 · 8:42 PM";
   const subjectCompletion = SUBJECTS.map((item) => {
     const values = students.flatMap((student) => student.scores[item.id]);
     const entered = values.filter((value) => value !== null).length;
     return { ...item, entered, total: values.length, percent: Math.round(entered / values.length * 100) };
   });
+  const missingSubjects = subjectCompletion.filter((item) => item.entered < item.total).length;
+  const refinedLede = locked
+    ? "Term 2 results have been finalised. Your report cards are ready to print."
+    : totalMissing
+      ? `You have ${totalMissing} missing ${totalMissing === 1 ? "mark" : "marks"} across ${missingSubjects} ${missingSubjects === 1 ? "subject" : "subjects"}. Complete ${missingSubjects === 1 ? "it" : "them"} to finalise Term 2.`
+      : `All ${totalResults} subject results are complete. Your class results are ready for final review.`;
+  const refinedAction = locked
+    ? { label: "View report cards", screen: "final" as ScreenKey }
+    : totalMissing
+      ? { label: "Review missing marks", screen: "entry" as ScreenKey }
+      : { label: "Review class results", screen: "results" as ScreenKey };
   return <>
-    <SectionHeading title="Good afternoon, Mrs. Bello" lede="Your Term 2 work is saved on this device. Here is what needs your attention." action={<PrimaryButton icon={ArrowRight} onClick={() => navigate("entry")}>Continue score entry</PrimaryButton>} />
+    <SectionHeading title="Good afternoon, Mrs. Bello" lede={refinements ? refinedLede : "Your Term 2 work is saved on this device. Here is what needs your attention."} action={refinements
+      ? <PrimaryButton icon={ArrowRight} onClick={() => navigate(refinedAction.screen)}>{refinedAction.label}</PrimaryButton>
+      : <PrimaryButton icon={ArrowRight} onClick={() => navigate("entry")}>Continue score entry</PrimaryButton>} />
     <div className="stats-grid">
-      <StatCard label="Students" value="38" meta="12 shown in this prototype" icon={Users} />
-      <StatCard label="Subject results complete" value={`${completeSubjectRows} / ${students.length * SUBJECTS.length}`} meta={`${totalMissing} marks missing`} icon={FileCheck2} tone={totalMissing ? "warning" : "good"} />
-      <StatCard label="Pass rate" value={`${passRate}%`} meta="Across complete subject results" icon={BarChart3} tone="good" />
-      <StatCard label="Backup health" value="Verified" meta="Cloud + this device" icon={ShieldCheck} tone="good" />
+      <StatCard label="Students" value="38" meta={`${students.length} in this preview`} icon={<StudentsIcon />} />
+      <StatCard label="Subject results" value={<>{results.length}<span> / {totalResults}</span></>}
+        meta={totalMissing ? `${totalMissing} ${totalMissing === 1 ? "mark" : "marks"} missing` : "All marks entered"}
+        icon={<ResultsIcon progress={totalResults ? results.length / totalResults : 0} />} />
+      <StatCard label="Pass rate" value={passRate === null ? "—" : <>{passRate}<span>%</span></>}
+        meta={results.length ? `${passed} of ${results.length} passed` : "No complete results"}
+        icon={<PassRateIcon rate={passRate} />} />
+      <StatCard label={refinements ? "Backup" : "Backup health"} value={refinements ? "Local only" : "Verified"} meta={refinements ? (backupDownloaded ? `Downloaded ${backupAt}` : "No backup downloaded yet") : "Cloud + this device"} icon={<BackupIcon />} />
     </div>
     <div className="overview-columns">
       <Panel title="Subject progress" subtitle="Term 2 · 5 subjects" action={<button className="text-button" type="button" onClick={() => navigate("entry")}>Open score grid <ArrowRight size={13} /></button>}>
@@ -337,7 +359,7 @@ function Overview({ students, passRate, completeSubjectRows, totalMissing, navig
         {totalMissing > 0 && <div className="attention-inline"><TriangleAlert size={15} /><span><strong>{totalMissing} missing scores</strong> are stopping the term lock.</span><button type="button" onClick={() => navigate("entry")}>Review</button></div>}
       </Panel>
       <Panel title="Term at a glance" subtitle="Primary 5 · Grace Model School" className="term-panel">
-        <dl className="key-value-list"><div><dt>Session</dt><dd>2026/27</dd></div><div><dt>Current term</dt><dd>Term 2 of 3</dd></div><div><dt>Ranking rule</dt><dd><span>Average</span><span className="muted-note">School setting</span></dd></div><div><dt>Last cloud backup</dt><dd><Cloud size={14} className="icon-success" /> 14 Dec · 8:42 PM</dd></div></dl>
+        <dl className="key-value-list"><div><dt>Session</dt><dd>2026/27</dd></div><div><dt>Current term</dt><dd>Term 2 of 3</dd></div><div><dt>Ranking rule</dt><dd><span>Average</span><span className="muted-note">School setting</span></dd></div><div><dt>{refinements ? "Last backup download" : "Last cloud backup"}</dt><dd>{(!refinements || backupDownloaded) && <Cloud size={14} className="icon-success" />}{refinements ? (backupDownloaded ? backupAt : "Not yet") : "14 Dec · 8:42 PM"}</dd></div></dl>
         <div className="panel-action-row"><SecondaryButton icon={FileText} onClick={() => navigate("draft")}>Preview report card</SecondaryButton><SecondaryButton icon={Cloud} onClick={() => navigate("backup")}>Backup & restore</SecondaryButton></div>
       </Panel>
     </div>
@@ -441,7 +463,7 @@ function Results({ students, rows, basis, setBasis, subject, onSubject, totalMis
   </>;
 }
 
-function ReportCard({ students, selected, selectedStudent, setSelectedStudent, final, onPrint, onBatch }: { students: Student[]; selected: Student; selectedStudent: string; setSelectedStudent: (id: string) => void; final: boolean; onPrint: () => void; onBatch: () => void }) {
+function ReportCard({ students, selected, selectedStudent, setSelectedStudent, final, refinements, onPrint, onBatch }: { students: Student[]; selected: Student; selectedStudent: string; setSelectedStudent: (id: string) => void; final: boolean; refinements: boolean; onPrint: () => void; onBatch: () => void }) {
   // Position uses the same overall ranking as Class Results (all subjects):
   // mean percentage when every subject is complete, ties share a position.
   const overallAverages = students.map((student) => {
@@ -470,7 +492,7 @@ function ReportCard({ students, selected, selectedStudent, setSelectedStudent, f
       <div className="sheet-footer"><span>Licensed to Grace Model School</span><span>Template grace-model v3 · 9f2c…a41d</span></div>
     </article><aside className="report-rail"><Panel title="Preview settings" subtitle="A4 · portrait · 210 × 297 mm">
       <span className="field-label">Student</span><GlassSelect id="card-student" ariaLabel="Student" className="student-select" value={selectedStudent} onChange={setSelectedStudent} options={students.map((student) => ({ id: student.id, label: student.name, meta: student.admission }))} />
-      <div className="rail-divider" /><div className="key-value-list compact-kv"><div><dt>Template</dt><dd>grace-model v3</dd></div><div><dt>Approval</dt><dd>Mrs. Bello · 12 Dec</dd></div><div><dt>Template hash</dt><dd className="mono">9f2c…a41d</dd></div><div><dt>Status</dt><dd><Tag tone={final ? "locked" : "draft"}>{final ? "Final · locked" : "Draft · not final"}</Tag></dd></div></div>
+      <div className="rail-divider" />{refinements ? <><div className="key-value-list compact-kv"><div><dt>Status</dt><dd><Tag tone={final ? "locked" : "draft"}>{final ? "Final · locked" : "Draft · not final"}</Tag></dd></div></div><details className="advanced-details"><summary>Advanced details</summary><div className="key-value-list compact-kv"><div><dt>Template</dt><dd>grace-model v3</dd></div><div><dt>Approval</dt><dd>Mrs. Bello · 12 Dec</dd></div><div><dt>Template hash</dt><dd className="mono">9f2c…a41d</dd></div></div></details></> : <div className="key-value-list compact-kv"><div><dt>Template</dt><dd>grace-model v3</dd></div><div><dt>Approval</dt><dd>Mrs. Bello · 12 Dec</dd></div><div><dt>Template hash</dt><dd className="mono">9f2c…a41d</dd></div><div><dt>Status</dt><dd><Tag tone={final ? "locked" : "draft"}>{final ? "Final · locked" : "Draft · not final"}</Tag></dd></div></div>}
       <div className="report-actions"><PrimaryButton icon={Printer} onClick={onPrint}>{final ? "Print this card" : "Print this draft"}</PrimaryButton><SecondaryButton icon={Download} onClick={onPrint}>Save PDF</SecondaryButton><SecondaryButton icon={Users} onClick={onBatch}>Print whole class</SecondaryButton></div><p className="rail-note">{final ? "The DRAFT watermark is removed because Term 2 is locked." : "The diagonal DRAFT mark stays until results are locked."}</p>
     </Panel></aside></div>
   </>;
@@ -534,11 +556,12 @@ function PackagesScreen({ showSheet, setShowSheet, setToast, locked }: { showShe
   </>;
 }
 
-function BackupScreen({ backupAt, onBackup, showRestore, setShowRestore, setToast }: { backupAt: string; onBackup: () => void; showRestore: boolean; setShowRestore: (show: boolean) => void; setToast: (message: string) => void }) {
+function BackupScreen({ backupAt, refinements, onBackup, showRestore, setShowRestore, setToast }: { backupAt: string; refinements: boolean; onBackup: () => void; showRestore: boolean; setShowRestore: (show: boolean) => void; setToast: (message: string) => void }) {
+  const backupDownloaded = backupAt !== "14 Dec 2026 · 8:42 PM";
   const [restoreChoice, setRestoreChoice] = useState<"cloud-today" | "flash-drive">("cloud-today");
   const restoreChoiceLabel = restoreChoice === "cloud-today" ? "Cloud backup · 14 Dec 2026, 8:42 PM" : "Flash-drive backup · SRMS_backup_12-14.srbak";
-  return <><SectionHeading title="Backup & restore" lede="Your score data stays on this device. Verified backups help you recover after a laptop failure." action={<Tag tone="success">All systems verified</Tag>} />
-    <div className="backup-grid"><Panel title="Backup health" subtitle="Grace Model School · local-first protection"><div className="backup-health-row"><div className="health-icon"><ShieldCheck size={25} /></div><div><strong>Backups are up to date</strong><span>Last verified {backupAt}</span></div><Tag tone="neutral">Healthy</Tag></div><div className="key-value-list backup-kv"><div><dt>Last cloud backup</dt><dd><Cloud size={14} className="icon-success" /> {backupAt}</dd></div><div><dt>Last local backup</dt><dd><HardDrive size={14} /> Today · 2:16 PM</dd></div><div><dt>Reminder rule</dt><dd>Every 7 days</dd></div><div><dt>Retention</dt><dd>30 days · 4 verified copies</dd></div></div><div className="backup-actions"><PrimaryButton icon={Cloud} onClick={onBackup}>Back up now</PrimaryButton><SecondaryButton icon={Download} onClick={onBackup}>Save to flash drive</SecondaryButton></div></Panel>
+  return <><SectionHeading title="Backup & restore" lede="Your score data stays on this device. Verified backups help you recover after a laptop failure." action={refinements ? <Tag tone="neutral">Saved on this device</Tag> : <Tag tone="success">All systems verified</Tag>} />
+    <div className="backup-grid"><Panel title="Backup health" subtitle="Grace Model School · local-first protection"><div className="backup-health-row"><div className="health-icon"><ShieldCheck size={25} /></div><div><strong>{refinements ? (backupDownloaded ? "Backup downloaded" : "No backup downloaded yet") : "Backups are up to date"}</strong><span>{refinements ? (backupDownloaded ? backupAt : "Download a backup file to protect this class") : <>Last verified {backupAt}</>}</span></div><Tag tone="neutral">{refinements ? (backupDownloaded ? "Downloaded" : "Not yet") : "Healthy"}</Tag></div><div className="key-value-list backup-kv"><div><dt>{refinements ? "Last backup download" : "Last cloud backup"}</dt><dd>{(!refinements || backupDownloaded) && <Cloud size={14} className="icon-success" />}{refinements ? (backupDownloaded ? backupAt : "Not yet") : backupAt}</dd></div><div><dt>{refinements ? "Saved on this device" : "Last local backup"}</dt><dd><HardDrive size={14} />{refinements ? "Automatically in this browser" : " Today · 2:16 PM"}</dd></div><div><dt>Reminder rule</dt><dd>Every 7 days</dd></div><div><dt>Retention</dt><dd>30 days · 4 verified copies</dd></div></div><div className="backup-actions"><PrimaryButton icon={Cloud} onClick={onBackup}>Back up now</PrimaryButton><SecondaryButton icon={Download} onClick={onBackup}>Save to flash drive</SecondaryButton></div></Panel>
       <Panel title="Restore a backup" subtitle="Choose a verified copy to recover this class"><div className="restore-list"><label className={`restore-option ${restoreChoice === "cloud-today" ? "selected" : ""}`}><input type="radio" name="restore" checked={restoreChoice === "cloud-today"} onChange={() => setRestoreChoice("cloud-today")} /><span className="restore-source"><Cloud size={16} /><strong>Cloud backup · today</strong><small>14 Dec 2026 · 8:42 PM · 5 classes</small></span><Tag tone="success">Verified</Tag></label><label className={`restore-option ${restoreChoice === "flash-drive" ? "selected" : ""}`}><input type="radio" name="restore" checked={restoreChoice === "flash-drive"} onChange={() => setRestoreChoice("flash-drive")} /><span className="restore-source"><HardDrive size={16} /><strong>Flash-drive backup</strong><small>SRMS_backup_12-14.srbak · 4 classes</small></span><Tag tone="success">Verified</Tag></label><label className="restore-option expired"><input type="radio" name="restore" disabled /><span className="restore-source"><Archive size={16} /><strong>Cloud backup · 3 Oct</strong><small>Expired after 30-day retention</small></span><Tag tone="neutral">Expired</Tag></label></div><button type="button" className="text-button restore-link" onClick={() => setShowRestore(true)}>Restore selected backup <ArrowRight size={14} /></button><p className="privacy-note"><Lock size={13} /> Expired copies are removed automatically to protect student records.</p></Panel></div>
     {showRestore && <div className="confirm-scrim"><div className="confirm-card"><div className="confirm-icon"><CloudDownload size={19} /></div><button className="close-dialog" type="button" aria-label="Close" onClick={() => setShowRestore(false)}><X size={17} /></button><h2>Restore verified backup?</h2><p>Grace Model School · Primary 5 · {restoreChoiceLabel}</p><div className="restore-warning"><TriangleAlert size={15} /> Current local data will be replaced by this verified copy.</div><div className="confirm-actions"><SecondaryButton onClick={() => setShowRestore(false)}>Cancel</SecondaryButton><PrimaryButton icon={CloudDownload} onClick={() => { setShowRestore(false); setToast("Demo preview · restoring a backup is not included yet"); }}>Restore backup</PrimaryButton></div></div></div>}
   </>;
