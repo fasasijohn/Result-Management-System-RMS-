@@ -13,6 +13,36 @@ function makeIcon(paths: string) {
   };
 }
 
+export const Sun = makeIcon('<circle cx="12" cy="12" r="5.3"/><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>');
+export const Moon = makeIcon('<path d="M20.8 14.2a.85.85 0 0 0-1-.19A7.6 7.6 0 0 1 9.98 4.2a.85.85 0 0 0-1.04-1.15 9.66 9.66 0 1 0 12.02 12.02.85.85 0 0 0-.16-.87Z"/>');
+export const Monitor = makeIcon('<rect x="2" y="3" width="20" height="14" rx="3"/><path d="M12 17v4m-4 0h8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>');
+
+/*!
+ * Fluent UI System Icons: document-edit-24-filled (MIT), via Iconify.
+ * Copyright (c) 2020 Microsoft Corporation
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+export const DraftDocument = makeIcon('<path d="M12 2v6a2 2 0 0 0 2 2h4.92c-.596.22-1.144.554-1.558.97l-6.05 6.092a2.8 2.8 0 0 0-.728 1.279l-.525 2.03A2.08 2.08 0 0 0 10.3 22H5.5A1.5 1.5 0 0 1 4 20.5v-17A1.5 1.5 0 0 1 5.5 2zm1.5.5V8a.5.5 0 0 0 .5.5h5.5zm-1.304 15.072l5.902-5.902a2.285 2.285 0 1 1 3.233 3.232l-5.903 5.902a2.7 2.7 0 0 1-1.247.707l-1.831.457a1.087 1.087 0 0 1-1.318-1.318l.457-1.83c.118-.473.362-.904.707-1.248"/>');
+export const SavedCheck = makeIcon('<circle cx="12" cy="12" r="9.5" fill-opacity=".14" stroke="currentColor" stroke-width="1.8"/><path d="m7.6 12 3 3 5.9-6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>');
+export const BackupDownload = makeIcon('<g stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path fill-opacity=".12" d="M6.2 17.5a4.8 4.8 0 0 1-.8-9.4A6.9 6.9 0 0 1 18.7 8a4.8 4.8 0 0 1-.9 9.5"/><path d="M12 10.5V21m-3.6-3.6L12 21l3.6-3.6" fill="none"/></g>');
+
 function makeStrokeIcon(paths: string) {
   return function Icon({ size = 24, className, style, color }: IconProps) {
     return (
