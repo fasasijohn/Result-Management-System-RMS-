@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { RequestUnlock, UnlockRequestList, type UnlockRequest } from "./UnlockRequests";
 import { BackupIcon, PassRateIcon, ResultsIcon, StudentsIcon } from "./OverviewIcons";
+import { ThemeChoices, ThemePicker, useAppearance, type Appearance } from "./Appearance";
+import "./styles/appearance.css";
 import {
   Activity, TriangleAlert, Archive, ArrowLeft, ArrowRight, ArrowUpRight,
   BarChart3, Check, ChevronDown,
@@ -76,6 +78,7 @@ function Panel({ title, subtitle, action, children, className = "" }: { title: s
 const STUDENTS_STORAGE_KEY = "grace-results:students:v1";
 
 export default function App() {
+  const appearance = useAppearance();
   const [screen, setScreen] = useState<ScreenKey>(screenFromUrl);
   const [subject, setSubject] = useState<RankSubject>(() => {
     const value = new URLSearchParams(window.location.search).get("subject");
@@ -160,7 +163,6 @@ export default function App() {
   const selected = students.find((student) => student.id === selectedStudent) ?? students[0];
 
   useEffect(() => {
-    document.documentElement.dataset.theme = "dark";
     const queryScreen = screenFromUrl();
     if (queryScreen !== screen) setScreen(queryScreen);
   }, []);
@@ -180,6 +182,7 @@ export default function App() {
 
   const navigate = (next: ScreenKey) => {
     setScreen(next);
+    if (window.matchMedia("(max-width: 560px)").matches) setRailOpen(false);
     setShowLockConfirm(false);
     setShowImportSheet(false);
     setShowPackageSheet(false);
@@ -264,7 +267,7 @@ export default function App() {
   const activeNav = screen === "final" ? "draft" : screen === "locked" ? "entry" : screen;
 
   if (screen === "entryMode") return <div className={`entry-mode-page${refinements ? " refinements" : ""}`}>
-    <header className="entry-mode-header"><div className="brand-mark small">G</div><div><strong>Grace Model School</strong><span>Primary 5 · Term 2 · Mathematics</span></div><span className="entry-mode-badge">Entry mode</span><button type="button" className="icon-button" onClick={() => navigate("overview")} aria-label="Exit entry mode"><X size={18} /></button></header>
+    <header className="entry-mode-header"><div className="brand-mark small">G</div><div><strong>Grace Model School</strong><span>Primary 5 · Term 2 · Mathematics</span></div><span className="entry-mode-badge">Entry mode</span><ThemePicker appearance={appearance} /><button type="button" className="icon-button" onClick={() => navigate("overview")} aria-label="Exit entry mode"><X size={18} /></button></header>
     <main className="entry-mode-content"><SectionHeading title="Mathematics score entry" lede="Enter marks for this class only. Your work is saved on this device." action={<span className="saved-pill"><span className="saved-pill-icon"><Check size={11} strokeWidth={3} /></span>Saved just now</span>} />
       <div className="unlock-entry-action"><span className="unlock-entry-icon"><LockKeyhole size={15} /></span><span>Need to correct locked results? Your class teacher must approve reopening.</span><SecondaryButton icon={LockKeyhole} onClick={() => setShowUnlockRequest(true)}>Request unlock</SecondaryButton></div>
       {unlockRequests.length > 0 && <section className="panel unlock-panel"><h2>Your demo requests</h2><p>Shown only in this browser session; no updates are delivered to another device.</p>{unlockRequests.map(request => <article className="unlock-item" key={request.id}><div><strong>{request.subject} · {request.reason}</strong><p>{new Date(request.createdAt).toLocaleString()} · {request.requester}</p>{request.reply && <p>Class teacher’s reply: {request.reply}</p>}</div><Tag tone="neutral">{request.status}</Tag></article>)}</section>}
@@ -276,21 +279,39 @@ export default function App() {
   return <div data-tempo-locked="true" className={`app-shell ${refinements ? "refinements" : ""} ${screen === "locked" ? "locked-shell" : ""}`}>
     <header className="titlebar">
       <div className="titlebar-brand"><div className="brand-mark">G</div><div className="titlebar-copy"><strong>Grace Results</strong><span>Grace Model School</span></div></div>
-      <div className="titlebar-actions"><span className="license-caption"><ShieldCheck size={14} /> Licensed school copy</span><button type="button" className="titlebar-icon" aria-label="Settings" onClick={() => navigate("foundation")}><Settings2 size={16} /></button><button type="button" className="titlebar-icon" aria-label="More options" onClick={() => setToast("Settings are saved on this device") }><MoreHorizontal size={18} /></button><span className="window-control">—</span><span className="window-control">□</span><span className="window-close">×</span></div>
+      <div className="titlebar-actions"><span className="license-caption"><ShieldCheck size={14} /> Licensed school copy</span>
+        <ThemePicker appearance={appearance} />
+        <button type="button" className="titlebar-icon" aria-label="Settings" onClick={() => navigate("foundation")}><Settings2 size={16} /></button><button type="button" className="titlebar-icon" aria-label="More options" onClick={() => setToast("Settings are saved on this device") }><MoreHorizontal size={18} /></button><span className="window-control">—</span><span className="window-control">□</span><span className="window-close">×</span></div>
     </header>
     <div className="app-body">
       <aside className={`sidebar ${railOpen ? "expanded" : ""}`} onMouseEnter={() => { window.clearTimeout(railCloseTimer.current); setRailOpen(true); }} onMouseLeave={() => { window.clearTimeout(railCloseTimer.current); railCloseTimer.current = window.setTimeout(() => setRailOpen(false), 140); }} onFocus={() => { window.clearTimeout(railCloseTimer.current); setRailOpen(true); }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null) && !event.currentTarget.matches(":hover")) setRailOpen(false); }}>
         <div className="school-switch"><div className="school-seal">G</div><div><strong>Grace Model School</strong><span>Primary 5 · 2026/27</span></div><ChevronDown size={14} /></div>
         {(["Work", "Assurance"] as const).map((group) => <nav className="nav-group" key={group} aria-label={group}>
           <div className="nav-label">{group}</div>
-          {SCREENS.filter((item) => item.group === group).map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`nav-item ${activeNav === id ? "active" : ""}`} onClick={() => navigate(id === "draft" && locked ? "final" : id)}><Icon size={17} strokeWidth={1.75} /><span>{label}</span>{id === "entry" && totalMissing > 0 && <i className="nav-count">{totalMissing}</i>}{id === "results" && pendingUnlockCount > 0 && <i className="nav-count" role="img" aria-label={`${pendingUnlockCount} pending unlock request${pendingUnlockCount === 1 ? "" : "s"}`} title={`${pendingUnlockCount} pending unlock request${pendingUnlockCount === 1 ? "" : "s"}`}>{pendingUnlockCount}</i>}</button>)}
+          {SCREENS.filter((item) => item.group === group).map(({ id, label, icon: Icon }) => {
+            const count = id === "entry" ? totalMissing : id === "results" ? pendingUnlockCount : 0;
+            const description = id === "entry" ? "missing score" : "pending unlock request";
+            return <button key={id} type="button" aria-label={label} aria-current={activeNav === id ? "page" : undefined}
+              aria-describedby={count ? `${id}-count` : undefined} className={`nav-item ${activeNav === id ? "active" : ""}`}
+              onClick={() => navigate(id === "draft" && locked ? "final" : id)}>
+              <Icon size={17} strokeWidth={1.75} /><span>{label}</span>
+              {count > 0 && <i id={`${id}-count`} className="nav-count" role="img"
+                aria-label={`${count} ${description}${count === 1 ? "" : "s"}`}
+                title={`${count} ${description}${count === 1 ? "" : "s"}`}>{count}</i>}
+            </button>;
+          })}
         </nav>)}
         <div className="sidebar-spacer" />
-        <button type="button" className="nav-item nav-setup" onClick={() => navigate("setup")}><Sparkles size={17} /><span>Finish first-run setup</span></button>
+        <button type="button" aria-label="Finish first-run setup" className="nav-item nav-setup" onClick={() => navigate("setup")}><Sparkles size={17} /><span>Finish first-run setup</span></button>
         <div className="sidebar-foot"><div className="avatar">MB</div><div><strong>Mrs. Bello</strong><span>School administrator</span></div><MoreHorizontal size={17} /></div>
       </aside>
       <main className="main-column">
-        <div className="contextbar"><div className="context-title"><button className="mobile-menu" type="button" onClick={() => setToast("Navigation is available in the left menu") } aria-label="Open navigation"><Menu size={17} /></button><span>{mainTitle}</span><span className="context-divider" /><span className="term-chip">2026/27 <ChevronDown size={12} /> Term 2 of 3</span></div><div className="context-status"><Tag tone={contextLocked ? "locked" : "draft"}>{contextLocked ? <><Lock size={16} /> Locked · Final</> : <><DraftPen size={16} /> Draft</>}</Tag><span className="context-saved"><Check size={14} /> Saved {refinements ? "on this device" : backupAt === "14 Dec 2026 · 8:42 PM" ? "3:41:08 PM" : "just now"}</span><button type="button" className="backup-pill" onClick={() => navigate("backup")}>{backupBusy ? <><SpinnerBold size={16} className="spin" /><span>Backing up…</span></> : <><Cloud size={16} /><span>{refinements && backupAt === "14 Dec 2026 · 8:42 PM" ? "Back up" : "Backed up"}</span></>}</button></div></div>
+        <div className="contextbar"><div className="context-title"><button className="mobile-menu" type="button" onClick={() => setToast("Navigation is available in the left menu") } aria-label="Open navigation"><Menu size={17} /></button><span>{mainTitle}</span><span className="context-divider" /><span className="term-chip">2026/27 <ChevronDown size={12} /> Term 2 of 3</span></div><div className="context-status"><Tag tone={contextLocked ? "locked" : "draft"}>{contextLocked ? <><Lock size={16} /> Locked · Final</> : <><DraftPen size={16} /> Draft</>}</Tag><span className="context-saved"><Check size={14} /> Saved {refinements ? "on this device" : backupAt === "14 Dec 2026 · 8:42 PM" ? "3:41:08 PM" : "just now"}</span>
+          <button type="button" className="backup-pill" aria-labelledby="backup-status" onClick={() => navigate("backup")}>
+            {backupBusy ? <SpinnerBold size={16} className="spin" /> : <Cloud size={16} />}
+            <span id="backup-status">{backupBusy ? "Backing up…" : refinements && backupAt === "14 Dec 2026 · 8:42 PM" ? "Back up" : "Backed up"}</span>
+          </button>
+        </div></div>
         <div className={`screen-content ${screen === "entry" || screen === "locked" ? "score-screen" : ""}`}>
           {screen === "overview" && <Overview students={students} totalMissing={totalMissing} locked={locked} refinements={refinements} backupAt={backupAt} navigate={navigate} />}
           {screen === "setup" && <SetupWizard step={wizardStep} setStep={setWizardStep} navigate={navigate} />}
@@ -308,7 +329,7 @@ export default function App() {
           {screen === "packages" && <PackagesScreen showSheet={showPackageSheet} setShowSheet={setShowPackageSheet} setToast={setToast} locked={locked} />}
           {screen === "backup" && <BackupScreen backupAt={backupAt} refinements={refinements} onBackup={backupNow} showRestore={showRestoreSheet} setShowRestore={setShowRestoreSheet} setToast={setToast} />}
           {screen === "help" && <HelpScreen copied={copied} onCopy={() => { setCopied(true); setToast("Support code copied: GRACE-P5-7K4D"); window.setTimeout(() => setCopied(false), 2200); }} setToast={setToast} />}
-          {screen === "foundation" && <FoundationBoard />}
+          {screen === "foundation" && <FoundationBoard appearance={appearance} />}
         </div>
       </main>
     </div>
@@ -580,10 +601,24 @@ function SetupWizard({ step, setStep, navigate }: { step: number; setStep: (step
   return <><SectionHeading title="First-run setup" lede="A short guided setup for this school device. Your progress stays local." action={<span className="step-count">Step {step + 1} of 6</span>} /><div className="wizard-stepper">{steps.map((item, index) => <button type="button" className={`wizard-step ${index === step ? "current" : index < step ? "complete" : ""}`} key={item} onClick={() => setStep(index)}><span>{index < step ? <Check size={14} /> : index + 1}</span><small>{item}</small></button>)}</div><Panel title={steps[step]} subtitle={step === 0 ? "Checking whether this device is ready for the results system." : step === 1 ? "Confirm this installation is licensed to the right school." : "Review each item before continuing."} className="wizard-panel">{step === 0 ? <div className="check-lines">{[["Windows 10 / 11", "This device meets the supported version"], ["Memory · 4 GB", "Enough memory for 10 classes"], ["Free disk space · 18 GB", "Storage is healthy"], ["Screen · 1366 × 768", "Score grid fits at this size"], ["Printer not detected", "You can still save cards as PDF"]].map(([label, detail], index) => <div className="check-line" key={label}><span className={index === 4 ? "check-icon warning" : "check-icon"}>{index === 4 ? "!" : <Check size={14} />}</span><span><strong>{label}</strong><small>{detail}</small></span><Tag tone={index === 4 ? "warning" : "success"}>{index === 4 ? "Optional" : "Ready"}</Tag></div>)}</div> : step === 1 ? <div className="license-card"><div className="license-check"><ShieldCheck size={21} /></div><div><strong>Grace Model School</strong><span>10 classes · Active through 30 Jun 2027</span><small>Support code · GRACE-P5-7K4D</small></div><Tag tone="success">Licensed</Tag></div> : <div className="wizard-placeholder"><Check size={22} className="icon-success" /><div><strong>{step === 2 ? "Approved school settings" : step === 3 ? "Administrator account" : step === 4 ? "Student roster" : "All set"}</strong><span>{step === 2 ? "grace-model v3 · approved by Mrs. Bello · 12 Dec 2026" : step === 3 ? "Mrs. Bello · school administrator" : step === 4 ? "38 students · Primary 5 selected" : "Your device is ready for score entry."}</span></div></div>}<div className="wizard-footer"><button type="button" className="text-button" onClick={() => step > 0 ? setStep(step - 1) : navigate("overview")}><ArrowLeft size={14} /> Back</button><span>Printer warning does not block setup.</span><PrimaryButton icon={step === steps.length - 1 ? Check : ArrowRight} onClick={next}>{step === steps.length - 1 ? "Finish setup" : "Continue"}</PrimaryButton></div></Panel><div className="wizard-privacy"><Lock size={13} /> This prototype uses sample data only. No account or network connection is required.</div></>;
 }
 
-function FoundationBoard() {
-  const colors = [{ name: "Near-black", color: "#0B0D10", hex: "#0B0D10" }, { name: "Graphite", color: "#171A1F", hex: "#171A1F" }, { name: "Ash", color: "#23262C", hex: "#23262C" }, { name: "Smoke", color: "#8A919C", hex: "#8A919C" }, { name: "Silver", color: "#C9CDD3", hex: "#C9CDD3" }, { name: "Chrome", color: "#E8EAED", hex: "#E8EAED" }, { name: "Attention", color: "#F5A83D", hex: "#F5A83D" }, { name: "Success", color: "#4ADE80", hex: "#4ADE80" }, { name: "Danger", color: "#F87171", hex: "#F87171" }];
-  return <><SectionHeading title="Foundations · Ash Graphite" lede="Near-black ash surfaces with silver-metal edges. A slow aurora of steel light drifts behind the content — dynamic, but calm." action={<div className="density-control"><button className="selected" type="button">Dark</button><button type="button">Light spec</button></div>} />
-    <div className="foundation-grid"><Panel title="Colour tokens" subtitle="Dark theme · low-glare contrast"><div className="token-swatches">{colors.map((item) => <div className="token-swatch" key={item.name}><span style={{ backgroundColor: item.color }} /><strong>{item.name}</strong><code>{item.hex}</code></div>)}</div></Panel><Panel title="Type scale" subtitle="Segoe UI · tabular numerals"><div className="type-scale"><div><span>Display</span><strong className="type-display">Grace Model School</strong></div><div><span>H1</span><strong className="type-h1">Term 2 results</strong></div><div><span>H2</span><strong className="type-h2">Mathematics</strong></div><div><span>Body</span><strong>Scores update as you type.</strong></div><div><span>Cell</span><strong className="tabular">18.5 &nbsp; 100.0</strong></div><div><span>Micro</span><small>LAST SAVED 3:41:08 PM</small></div></div></Panel><Panel title="States and controls" subtitle="Every state has a label, not colour alone"><div className="foundation-components"><PrimaryButton icon={Check}>Primary action</PrimaryButton><SecondaryButton icon={ArrowRight}>Secondary</SecondaryButton><Tag tone="success">Backed up</Tag><Tag tone="draft">Draft</Tag><Tag tone="locked">Locked</Tag><span className="missing-demo">— <small>Missing · amber dashed</small></span><span className="absent-demo">/ Absent</span></div><div className="progress-demo"><span>Subject progress</span><div className="mini-progress"><i style={{ width: "72%" }} /></div><strong>26/36</strong></div><div className="keyboard-hints"><Keyboard size={15} /> <kbd>Enter</kbd> next row <kbd>A</kbd> absent <kbd>Del</kbd> clear</div></Panel><Panel title="Motion budget" subtitle="One slow background drift only"><div className="motion-card"><div className="motion-mark"><Activity size={18} /></div><div><strong>≤ 200 ms</strong><span>UI motion uses opacity or transform only. The background drift pauses when reduced motion is on.</span></div></div><div className="spacing-scale"><span>Spacing · 4 px base</span>{[4, 8, 12, 16, 20, 24, 32, 40, 48].map((value) => <i key={value} style={{ width: `${Math.min(value, 48) * 1.4}px` }}><small>{value}</small></i>)}</div></Panel></div>
+function FoundationBoard({ appearance }: { appearance: Appearance }) {
+  const light = appearance.theme === "light";
+  const colors = light
+    ? { White: "#FFFFFF", Pearl: "#F4F6F8", Silver: "#EDF0F3", Edge: "#D4D9E0", Slate: "#56616F", Graphite: "#171A1F", Attention: "#855517", Success: "#187652", Danger: "#B3372F" }
+    : { "Near-black": "#0B0D10", Graphite: "#171A1F", Ash: "#23262C", Smoke: "#8A919C", Silver: "#C9CDD3", Chrome: "#E8EAED", Attention: "#F5A83D", Success: "#4ADE80", Danger: "#F87171" };
+  return <><SectionHeading title={`Foundations · ${light ? "Ash Silver" : "Ash Graphite"}`}
+    lede="Choose Light or Dark, or select System to follow your device’s appearance."
+    action={<ThemeChoices appearance={appearance} compact />} />
+    <div className="foundation-grid">
+      <Panel title="Colour tokens" subtitle={light ? "Light theme · graphite on silver" : "Dark theme · low-glare contrast"}>
+        <div className="token-swatches">{Object.entries(colors).map(([name, hex]) =>
+          <div className="token-swatch" key={name}><span style={{ backgroundColor: hex }} /><strong>{name}</strong><code>{hex}</code></div>
+        )}</div>
+      </Panel>
+      <Panel title="Type scale" subtitle="Clash Display and Satoshi · tabular numerals"><div className="type-scale"><div><span>Display</span><strong className="type-display">Grace Model School</strong></div><div><span>H1</span><strong className="type-h1">Term 2 results</strong></div><div><span>H2</span><strong className="type-h2">Mathematics</strong></div><div><span>Body</span><strong>Scores update as you type.</strong></div><div><span>Cell</span><strong className="tabular">18.5 &nbsp; 100.0</strong></div><div><span>Micro</span><small>LAST SAVED 3:41:08 PM</small></div></div></Panel>
+      <Panel title="States and controls" subtitle="Every state has a label, not colour alone"><div className="foundation-components"><PrimaryButton icon={Check}>Primary action</PrimaryButton><SecondaryButton icon={ArrowRight}>Secondary</SecondaryButton><Tag tone="success">Backed up</Tag><Tag tone="draft">Draft</Tag><Tag tone="locked">Locked</Tag><span className="missing-demo">— <small>Missing</small></span><span className="absent-demo">Absent</span></div><div className="progress-demo"><span>Subject progress</span><div className="mini-progress"><i style={{ width: "72%" }} /></div><strong>26/36</strong></div><div className="keyboard-hints"><Keyboard size={15} /> <kbd>Enter</kbd> next row <kbd>A</kbd> absent <kbd>Del</kbd> clear</div></Panel>
+      <Panel title="Motion budget" subtitle="Respects reduced motion"><div className="motion-card"><div className="motion-mark"><Activity size={18} /></div><div><strong>≤ 200 ms</strong><span>Short transitions keep controls responsive.</span></div></div><div className="spacing-scale"><span>Spacing · 4 px base</span>{[4, 8, 12, 16, 20, 24, 32, 40, 48].map((value) => <i key={value} style={{ width: `${Math.min(value, 48) * 1.4}px` }}><small>{value}</small></i>)}</div></Panel>
+    </div>
   </>;
 }
 

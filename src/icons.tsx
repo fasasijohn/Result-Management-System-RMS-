@@ -13,6 +13,10 @@ function makeIcon(paths: string) {
   };
 }
 
+export const Sun = makeIcon('<circle cx="12" cy="12" r="5.3"/><path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6 6 6M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>');
+export const Moon = makeIcon('<path d="M20.8 14.2a.85.85 0 0 0-1-.19A7.6 7.6 0 0 1 9.98 4.2a.85.85 0 0 0-1.04-1.15 9.66 9.66 0 1 0 12.02 12.02.85.85 0 0 0-.16-.87Z"/>');
+export const Monitor = makeIcon('<rect x="2" y="3" width="20" height="14" rx="3"/><path d="M12 17v4m-4 0h8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>');
+
 function makeStrokeIcon(paths: string) {
   return function Icon({ size = 24, className, style, color }: IconProps) {
     return (
