@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { GlassSelect } from "./GlassSelect";
 import { RequestUnlock, UnlockRequestList, type UnlockRequest } from "./UnlockRequests";
 import { BackupIcon, PassRateIcon, ResultsIcon, StudentsIcon } from "./OverviewIcons";
 import { ThemeChoices, ThemePicker, useAppearance, type Appearance } from "./Appearance";
 import "./styles/appearance.css";
 import {
   Activity, TriangleAlert, Archive, ArrowLeft, ArrowRight, ArrowUpRight,
-  BarChart3, Check, ChevronDown,
-  CircleHelp, Clipboard, Cloud, CloudDownload, Download, DraftPen, FileCheck2, FileSpreadsheet,
+  BackupDownload, BarChart3, Check, ChevronDown, DraftDocument, SavedCheck,
+  CircleHelp, Clipboard, Cloud, CloudDownload, Download, FileCheck2, FileSpreadsheet,
   FileText, HardDrive, Home, Keyboard, Lock, LockKeyhole, Menu, MoreHorizontal,
   Printer, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, SpinnerBold, Upload,
   UserRound, Users, X,
@@ -48,6 +49,13 @@ function initials(name: string) {
   return name.split(/[ ,]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("");
 }
 
+function subjectProgress(students: Student[], id: SubjectId) {
+  const total = students.length * COMPONENTS.length;
+  const missing = students.reduce((count, student) =>
+    count + student.scores[id].filter(mark => mark === null).length, 0);
+  return { total, missing, entered: total - missing };
+}
+
 function StatCard({ label, value, meta, icon }: { label: string; value: React.ReactNode; meta: string; icon: React.ReactNode }) {
   return <article className="stat-card">
     <div className="stat-copy"><span className="eyebrow">{label}</span><strong className="tabular">{value}</strong><span className="stat-meta">{meta}</span></div>
@@ -77,6 +85,28 @@ function Panel({ title, subtitle, action, children, className = "" }: { title: s
 
 const STUDENTS_STORAGE_KEY = "grace-results:students:v1";
 
+// Class results and Analytics share competition ranks: 1, 2, 2, 4.
+// Compare the displayed scores, leaving incomplete results unranked.
+function rankRows<T>(rows: T[], score: (row: T) => number | null) {
+  const sorted = rows.map(row => {
+    const value = score(row);
+    return { row, value: value === null ? null : Number(value.toFixed(1)) };
+  }).sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+  let position = 0;
+  return sorted.map(({ row, value }, index) => {
+    const previous = sorted[index - 1]?.value;
+    if (value !== previous) position = index + 1;
+    const tie = value !== null && (value === previous || value === sorted[index + 1]?.value);
+    return { ...row, position: value === null ? "—" : String(position), tie };
+  });
+}
+
+function Position({ position, tie }: { position: string; tie: boolean }) {
+  return <span className={`position-chip ${tie ? "tied" : ""}`} title={tie ? "Tied/shared position" : undefined}>
+    {position}{tie && <><span className="position-tie-symbol" aria-hidden="true">↔</span><span className="sr-only">tied</span></>}
+  </span>;
+}
+
 export default function App() {
   const appearance = useAppearance();
   const [screen, setScreen] = useState<ScreenKey>(screenFromUrl);
@@ -95,6 +125,7 @@ export default function App() {
     } catch { /* corrupted/unavailable storage falls back to demo data */ }
     return INITIAL_STUDENTS;
   });
+  const [saveFailed, setSaveFailed] = useState(false);
   const [locked, setLocked] = useState(false);
   const [unlockRequests, setUnlockRequests] = useState<UnlockRequest[]>([]);
   const [showUnlockRequest, setShowUnlockRequest] = useState(false);
@@ -124,14 +155,9 @@ export default function App() {
   const isFinal = locked || screen === "final";
   const isLockedGrid = locked || screen === "locked";
   const contextLocked = isFinal || screen === "locked";
-  const totalMissing = useMemo(() => students.reduce((count, student) => count + SUBJECTS.reduce((subjectCount, item) => subjectCount + student.scores[item.id].filter((mark) => mark === null).length, 0), 0), [students]);
+  const totalMissing = useMemo(() => SUBJECTS.reduce((sum, item) => sum + subjectProgress(students, item.id).missing, 0), [students]);
   const pendingUnlockCount = unlockRequests.filter((request) => request.status === "Pending").length;
   const resultRows = useMemo(() => {
-    // Ranking is judged on the one-decimal value shown in the table, so
-    // scores that display alike share a position even if their raw sums
-    // differ by a fraction. Tied positions keep the competition sequence
-    // (1, 2↔, 2↔, 4) in the Position column.
-    const rankValue = (value: number | null) => value === null ? null : Number(value.toFixed(1));
     const list = students.map((student) => {
       if (subject === "all") {
         // All subjects: Total is the sum of the five subject totals, Average
@@ -145,16 +171,8 @@ export default function App() {
       }
       const score = getTotal(student.scores[subject]);
       return { student, score, total: score, average: score, missing: student.scores[subject].filter((mark) => mark === null).length };
-    }).sort((a, b) => (rankValue(b[basis]) ?? -1) - (rankValue(a[basis]) ?? -1));
-    let position = 0;
-    let lastRankValue: number | null = null;
-    return list.map((row, index) => {
-      const currentRankValue = rankValue(row[basis]);
-      const tie = row.score !== null && currentRankValue !== null && list.filter((item) => rankValue(item[basis]) === currentRankValue).length > 1;
-      if (row.score !== null && currentRankValue !== lastRankValue) position = index + 1;
-      lastRankValue = currentRankValue;
-      return { ...row, position: row.score === null ? "—" : String(position), tie };
     });
+    return rankRows(list, row => row[basis]);
   }, [students, subject, basis]);
   const mathRows = students.map((student) => ({ student, total: getTotal(student.scores.math) })).filter((row) => row.total !== null);
   const gradeCounts = ["A", "B", "C", "D", "E", "F"].map((grade) => ({ grade, count: mathRows.filter((row) => getGrade(row.total) === grade).length }));
@@ -177,11 +195,21 @@ export default function App() {
 
   // Scores really are saved on this device (browser storage) between reloads.
   useEffect(() => {
-    try { localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(students)); } catch { /* storage unavailable: session-only demo */ }
+    try {
+      localStorage.setItem(STUDENTS_STORAGE_KEY, JSON.stringify(students));
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
   }, [students]);
 
-  const navigate = (next: ScreenKey) => {
+  const navigate = (next: ScreenKey, entryTarget?: SubjectId) => {
     setScreen(next);
+    if (entryTarget) {
+      setSubject(entryTarget);
+      setActiveCell(null);
+      setStatusMessage("Enter marks. Changes save as you type.");
+    }
     if (window.matchMedia("(max-width: 560px)").matches) setRailOpen(false);
     setShowLockConfirm(false);
     setShowImportSheet(false);
@@ -190,7 +218,7 @@ export default function App() {
     const query = new URLSearchParams(window.location.search);
     query.set("screen", next);
     if (next !== "entry" && next !== "locked" && next !== "results") query.delete("subject");
-    else query.set("subject", subject);
+    else query.set("subject", entryTarget ?? subject);
     window.history.replaceState({}, "", `${window.location.pathname}?${query.toString()}`);
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
@@ -306,16 +334,29 @@ export default function App() {
         <div className="sidebar-foot"><div className="avatar">MB</div><div><strong>Mrs. Bello</strong><span>School administrator</span></div><MoreHorizontal size={17} /></div>
       </aside>
       <main className="main-column">
-        <div className="contextbar"><div className="context-title"><button className="mobile-menu" type="button" onClick={() => setToast("Navigation is available in the left menu") } aria-label="Open navigation"><Menu size={17} /></button><span>{mainTitle}</span><span className="context-divider" /><span className="term-chip">2026/27 <ChevronDown size={12} /> Term 2 of 3</span></div><div className="context-status"><Tag tone={contextLocked ? "locked" : "draft"}>{contextLocked ? <><Lock size={16} /> Locked · Final</> : <><DraftPen size={16} /> Draft</>}</Tag><span className="context-saved"><Check size={14} /> Saved {refinements ? "on this device" : backupAt === "14 Dec 2026 · 8:42 PM" ? "3:41:08 PM" : "just now"}</span>
+        <div className="contextbar"><div className="context-title"><button className="mobile-menu" type="button" onClick={() => setToast("Navigation is available in the left menu") } aria-label="Open navigation"><Menu size={17} /></button><span>{mainTitle}</span><span className="context-divider" /><span className="term-chip">2026/27 <ChevronDown size={12} /> Term 2 of 3</span></div>
+        <div className="context-status">
+          <Tag tone={contextLocked ? "locked" : "draft"}>
+            {contextLocked ? <><Lock size={16} /> Locked · Final</> : <><DraftDocument size={17} /> Draft</>}
+          </Tag>
+          <span className="context-saved" role="status" data-failed={saveFailed}>
+            {saveFailed ? <><TriangleAlert size={17} /> Not saved on this device</> : <><SavedCheck size={17} /> Saved on this device</>}
+          </span>
           <button type="button" className="backup-pill" aria-labelledby="backup-status" onClick={() => navigate("backup")}>
-            {backupBusy ? <SpinnerBold size={16} className="spin" /> : <Cloud size={16} />}
+            {backupBusy ? <SpinnerBold size={17} className="spin" /> : <BackupDownload size={17} />}
             <span id="backup-status">{backupBusy ? "Backing up…" : refinements && backupAt === "14 Dec 2026 · 8:42 PM" ? "Back up" : "Backed up"}</span>
           </button>
         </div></div>
         <div className={`screen-content ${screen === "entry" || screen === "locked" ? "score-screen" : ""}`}>
           {screen === "overview" && <Overview students={students} totalMissing={totalMissing} locked={locked} refinements={refinements} backupAt={backupAt} navigate={navigate} />}
           {screen === "setup" && <SetupWizard step={wizardStep} setStep={setWizardStep} navigate={navigate} />}
-          {(screen === "entry" || screen === "locked") && <><SectionHeading title={refinements ? "Primary 5" : "Score entry"} lede={refinements ? "Enter scores below. Totals and grades update live." : <><span>Primary 5</span><span className="lede-dot">·</span><span>Term 2</span><span className="lede-dot">·</span><span>Type scores as you mark. Totals and grades update live.</span></>} action={<div className="density-control"><button type="button" className={density === "comfortable" ? "selected" : ""} onClick={() => setDensity("comfortable")}>Comfortable</button><button type="button" className={density === "compact" ? "selected" : ""} onClick={() => setDensity("compact")}>Compact</button></div>} />{isLockedGrid && <div className="locked-banner"><Lock size={16} /><div><strong>Term 2 is locked</strong><span>Scores are read-only after results are confirmed. This view preserves the signed record.</span></div><Tag tone="locked">Read only</Tag></div>}<ScoreGrid students={students} subject={entrySubject} onSubject={changeSubject} readOnly={isLockedGrid} density={density} activeCell={activeCell} setActiveCell={setActiveCell} updateMark={updateMark} setAbsent={setAbsent} clearMark={clearMark} statusMessage={statusMessage} totalMissing={totalMissing} />{screen === "locked" && <div className="annotation-note"><Lock size={14} /> Locked variant · the lock action becomes enabled once all missing cells are resolved in draft mode.</div>}</>}
+          {(screen === "entry" || screen === "locked") && <><SectionHeading title={refinements ? "Primary 5" : "Score entry"} lede={refinements ? "Enter scores below. Totals and grades update live." : <><span>Primary 5</span><span className="lede-dot">·</span><span>Term 2</span><span className="lede-dot">·</span><span>Type scores as you mark. Totals and grades update live.</span></>} action={
+            <div className="density-control score-density" role="group" aria-label="Row density" data-density={density}>
+              <button type="button" aria-pressed={density === "comfortable"} onClick={() => setDensity("comfortable")}>Comfortable</button>
+              <button type="button" aria-pressed={density === "compact"} onClick={() => setDensity("compact")}>Compact</button>
+              <span className="density-selection" aria-hidden="true"><span>Comfortable</span><span>Compact</span></span>
+            </div>
+          } />{isLockedGrid && <div className="locked-banner"><Lock size={16} /><div><strong>Term 2 is locked</strong><span>Scores are read-only after results are confirmed. This view preserves the signed record.</span></div><Tag tone="locked">Read only</Tag></div>}<ScoreGrid students={students} subject={entrySubject} onSubject={changeSubject} readOnly={isLockedGrid} density={density} activeCell={activeCell} setActiveCell={setActiveCell} updateMark={updateMark} setAbsent={setAbsent} clearMark={clearMark} statusMessage={statusMessage} totalMissing={totalMissing} />{screen === "locked" && <div className="annotation-note"><Lock size={14} /> Locked variant · the lock action becomes enabled once all missing cells are resolved in draft mode.</div>}</>}
           {screen === "results" && <Results students={students} rows={resultRows} basis={basis} setBasis={setBasis} subject={subject} onSubject={changeSubject} totalMissing={totalMissing} locked={locked} navigate={navigate} showLockConfirm={showLockConfirm} setShowLockConfirm={setShowLockConfirm} lockTerm={lockTerm} />}
           {screen === "results" && <UnlockRequestList requests={unlockRequests} locked={locked} lastLockedAt={lastLockedAt} onDecision={(id, decision, reply) => {
             const now = new Date().toISOString();
@@ -337,7 +378,7 @@ export default function App() {
   </div>;
 }
 
-function Overview({ students, totalMissing, locked, refinements, backupAt, navigate }: { students: Student[]; totalMissing: number; locked: boolean; refinements: boolean; backupAt: string; navigate: (screen: ScreenKey) => void }) {
+function Overview({ students, totalMissing, locked, refinements, backupAt, navigate }: { students: Student[]; totalMissing: number; locked: boolean; refinements: boolean; backupAt: string; navigate: (screen: ScreenKey, entryTarget?: SubjectId) => void }) {
   const totalResults = students.length * SUBJECTS.length;
   const results = students.flatMap(student => SUBJECTS.map(subject => getTotal(student.scores[subject.id])))
     .filter((total): total is number => total !== null);
@@ -345,11 +386,11 @@ function Overview({ students, totalMissing, locked, refinements, backupAt, navig
   const passRate = results.length ? Math.round(passed / results.length * 100) : null;
   const backupDownloaded = backupAt !== "14 Dec 2026 · 8:42 PM";
   const subjectCompletion = SUBJECTS.map((item) => {
-    const values = students.flatMap((student) => student.scores[item.id]);
-    const entered = values.filter((value) => value !== null).length;
-    return { ...item, entered, total: values.length, percent: Math.round(entered / values.length * 100) };
+    const { entered, total, missing } = subjectProgress(students, item.id);
+    return { ...item, entered, total, missing, percent: total ? Math.round(entered / total * 100) : 0 };
   });
-  const missingSubjects = subjectCompletion.filter((item) => item.entered < item.total).length;
+  const incomplete = subjectCompletion.filter(item => item.missing > 0);
+  const missingSubjects = incomplete.length;
   const refinedLede = locked
     ? "Term 2 results have been finalised. Your report cards are ready to print."
     : totalMissing
@@ -362,7 +403,7 @@ function Overview({ students, totalMissing, locked, refinements, backupAt, navig
       : { label: "Review class results", screen: "results" as ScreenKey };
   return <>
     <SectionHeading title="Good afternoon, Mrs. Bello" lede={refinements ? refinedLede : "Your Term 2 work is saved on this device. Here is what needs your attention."} action={refinements
-      ? <PrimaryButton icon={ArrowRight} onClick={() => navigate(refinedAction.screen)}>{refinedAction.label}</PrimaryButton>
+      ? <PrimaryButton icon={ArrowRight} onClick={() => navigate(refinedAction.screen, refinedAction.screen === "entry" ? incomplete[0]?.id : undefined)}>{refinedAction.label}</PrimaryButton>
       : <PrimaryButton icon={ArrowRight} onClick={() => navigate("entry")}>Continue score entry</PrimaryButton>} />
     <div className="stats-grid">
       <StatCard label="Students" value="38" meta={`${students.length} in this preview`} icon={<StudentsIcon />} />
@@ -376,8 +417,8 @@ function Overview({ students, totalMissing, locked, refinements, backupAt, navig
     </div>
     <div className="overview-columns">
       <Panel title="Subject progress" subtitle="Term 2 · 5 subjects" action={<button className="text-button" type="button" onClick={() => navigate("entry")}>Open score grid <ArrowRight size={13} /></button>}>
-        <div className="subject-progress-list">{subjectCompletion.map((item) => <button type="button" className="subject-progress-row" key={item.id} onClick={() => navigate("entry")}><span className="subject-progress-name">{item.name}</span><span className="mini-progress"><i style={{ width: `${item.percent}%` }} /></span><span className="progress-count tabular">{item.entered}/{item.total}</span>{item.percent === 100 ? <Check size={16} className="icon-success" /> : <span className="small-alert">{item.total - item.entered}</span>}</button>)}</div>
-        {totalMissing > 0 && <div className="attention-inline"><TriangleAlert size={15} /><span><strong>{totalMissing} missing scores</strong> are stopping the term lock.</span><button type="button" onClick={() => navigate("entry")}>Review</button></div>}
+        <div className="subject-progress-list">{subjectCompletion.map((item) => <button type="button" className="subject-progress-row" key={item.id} onClick={() => navigate("entry", item.id)}><span className="subject-progress-name">{item.name}</span><span className="mini-progress"><i style={{ width: `${item.percent}%` }} /></span><span className="progress-count tabular">{item.entered}/{item.total}</span>{item.missing === 0 ? <Check size={16} className="icon-success" /> : <span className="small-alert">{item.missing}</span>}</button>)}</div>
+        {totalMissing > 0 && <div className="attention-inline"><TriangleAlert size={15} /><span><strong>{totalMissing} missing {totalMissing === 1 ? "score" : "scores"}</strong> {totalMissing === 1 ? "is" : "are"} stopping the term lock.</span><button type="button" onClick={() => navigate("entry", incomplete[0]?.id)}>Review</button></div>}
       </Panel>
       <Panel title="Term at a glance" subtitle="Primary 5 · Grace Model School" className="term-panel">
         <dl className="key-value-list"><div><dt>Session</dt><dd>2026/27</dd></div><div><dt>Current term</dt><dd>Term 2 of 3</dd></div><div><dt>Ranking rule</dt><dd><span>Average</span><span className="muted-note">School setting</span></dd></div><div><dt>{refinements ? "Last backup download" : "Last cloud backup"}</dt><dd>{(!refinements || backupDownloaded) && <Cloud size={14} className="icon-success" />}{refinements ? (backupDownloaded ? backupAt : "Not yet") : "14 Dec · 8:42 PM"}</dd></div></dl>
@@ -391,7 +432,7 @@ function Overview({ students, totalMissing, locked, refinements, backupAt, navig
 function ScoreGrid({ students, subject, onSubject, readOnly, density, activeCell, setActiveCell, updateMark, setAbsent, clearMark, statusMessage, totalMissing, compactOnly = false }: {
   students: Student[]; subject: SubjectId; onSubject: (subject: SubjectId) => void; readOnly: boolean; density: "comfortable" | "compact"; activeCell: { row: number; col: number } | null; setActiveCell: (cell: { row: number; col: number } | null) => void; updateMark: (row: number, col: number, raw: string) => void; setAbsent: (row: number, col: number) => void; clearMark: (row: number, col: number) => void; statusMessage: string; totalMissing: number; compactOnly?: boolean;
 }) {
-  const subjectMissing = students.reduce((count, student) => count + student.scores[subject].filter((mark) => mark === null).length, 0);
+  const { missing: subjectMissing } = subjectProgress(students, subject);
   const rowTotal = (student: Student) => getTotal(student.scores[subject]);
   const handleKeys = (event: React.KeyboardEvent<HTMLInputElement>, row: number, col: number) => {
     // Leave browser/OS shortcuts alone: Ctrl/Cmd+A must select text, not mark Absent.
@@ -413,11 +454,16 @@ function ScoreGrid({ students, subject, onSubject, readOnly, density, activeCell
     }
   };
   return <section className={`grid-panel ${density === "compact" ? "compact" : ""}`}>
+    <span className="sr-only" role="status">{SUBJECTS.find(item => item.id === subject)?.name}: {subjectMissing} missing {subjectMissing === 1 ? "score" : "scores"}</span>
     {!compactOnly && <div className="grid-panel-top"><div className="subject-tabs" role="tablist" aria-label="Subjects">{SUBJECTS.map((item) => {
-      const missing = students.reduce((count, student) => count + student.scores[item.id].filter((mark) => mark === null).length, 0);
-      const entered = students.flatMap((student) => student.scores[item.id]).filter((mark) => mark !== null).length;
-      return <button type="button" role="tab" aria-selected={subject === item.id} className={`subject-tab ${subject === item.id ? "active" : ""}`} key={item.id} onClick={() => onSubject(item.id)}><span>{item.name}</span><small>{entered}/36</small>{missing > 0 && <i className="tab-warning" />}</button>;
-    })}</div><div className="grid-top-actions"><span className="class-pill">Primary 5 · 12 shown</span></div></div>}
+      const { missing, entered, total } = subjectProgress(students, item.id);
+      const summary = `${item.name}: ${entered} of ${total} scores entered, ${missing} missing`;
+      return <button type="button" role="tab" aria-selected={subject === item.id} aria-label={summary} title={summary}
+        className={`subject-tab ${subject === item.id ? "active" : ""}`} key={item.id} onClick={() => onSubject(item.id)}>
+        <span>{item.name}</span><small>{entered}/{total}</small>
+        {missing > 0 && <span className="subject-missing">{missing} missing</span>}
+      </button>;
+    })}</div><div className="grid-top-actions"><span className="class-pill">Primary 5 · {students.length} shown</span></div></div>}
     <div className="grid-table-wrap"><table className="score-table"><thead><tr><th className="col-index">#</th><th className="col-student sticky-student">Student <span>38 enrolled</span></th><th className="col-admission">Adm. no.</th>{COMPONENTS.map((component) => <th className="score-head" key={component.name}>{component.name}<small>/{component.max}</small></th>)}<th className="col-total">Total<small>/100</small></th><th className="col-grade">Grade</th></tr></thead><tbody>{students.map((student, rowIndex) => {
       const total = rowTotal(student);
       const grade = getGrade(total);
@@ -442,31 +488,6 @@ function ScoreGrid({ students, subject, onSubject, readOnly, density, activeCell
   </section>;
 }
 
-type GlassSelectOption<T extends string> = { id: T; label: string; meta?: string };
-
-function GlassSelect<T extends string>({ id, value, onChange, options, className = "", ariaLabel }: { id?: string; value: T; onChange: (value: T) => void; options: GlassSelectOption<T>[]; className?: string; ariaLabel: string }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onPointer); document.removeEventListener("keydown", onKey); };
-  }, [open]);
-  const current = options.find((option) => option.id === value) ?? options[0];
-  return <div className={`glass-select ${className}`.trim()} ref={root}>
-    <button id={id} type="button" className="select-control" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((isOpen) => !isOpen)}>{current?.label}<ChevronDown size={14} /></button>
-    {open && <div className="glass-menu" role="listbox" aria-label={ariaLabel}>
-      {options.map((option) => <button type="button" role="option" aria-selected={option.id === value} key={option.id} className={option.id === value ? "selected" : ""} onClick={() => { onChange(option.id); setOpen(false); }}>
-        <span>{option.label}</span>
-        {option.id === value ? <Check size={13} /> : option.meta ? <small>{option.meta}</small> : null}
-      </button>)}
-    </div>}
-  </div>;
-}
-
 function Results({ students, rows, basis, setBasis, subject, onSubject, totalMissing, locked, navigate, showLockConfirm, setShowLockConfirm, lockTerm }: {
   students: Student[]; rows: { student: Student; score: number | null; average: number | null; missing: number; position: string; tie: boolean; subjectTotals?: (number | null)[] }[]; basis: RankBasis; setBasis: (basis: RankBasis) => void; subject: RankSubject; onSubject: (subject: RankSubject) => void; totalMissing: number; locked: boolean; navigate: (screen: ScreenKey) => void; showLockConfirm: boolean; setShowLockConfirm: (show: boolean) => void; lockTerm: () => void;
 }) {
@@ -477,7 +498,7 @@ function Results({ students, rows, basis, setBasis, subject, onSubject, totalMis
     {totalMissing > 0 && !locked && <div className="lock-reason"><TriangleAlert size={17} /><div><strong>Cannot lock yet — {totalMissing} missing scores</strong><span>Fill each dashed cell before confirming results. Missing and Absent are different states.</span></div><button type="button" onClick={() => { const first = missingRows[0]; onSubject(first?.scores.math.includes(null) ? "math" : "science"); navigate("entry"); }}>Fix missing scores <ArrowRight size={14} /></button></div>}
     {locked && <div className="lock-success"><LockKeyhole size={16} /><span>Term 2 is locked. Scores are read-only and the report cards are final.</span><button type="button" onClick={() => navigate("final")}>View final card <ArrowRight size={14} /></button></div>}
     <Panel title={`Primary 5 · ${subject === "all" ? "All subjects" : SUBJECTS.find((item) => item.id === subject)?.name}`} subtitle="12 shown of 38 students · sorted by school ranking rule" className="results-panel">
-      <div className="results-table-wrap"><table className={`data-table results-table ${subject === "all" ? "all-subjects" : ""}`}><thead><tr><th>Position</th><th>Student</th><th>Adm.</th>{subject === "all" ? SUBJECTS.map((item) => <th className="numeric" key={item.id}>{item.short}</th>) : <th className="numeric">Total</th>}<th className="numeric">Average</th><th className="numeric">Missing</th><th>Standing</th></tr></thead><tbody>{rows.map(({ student, score, average, missing, position, tie, subjectTotals }) => <tr key={student.id}><td><span className={`position-chip ${tie ? "tied" : ""}`} title={tie ? "Tied/shared position" : undefined}>{position}{tie && <><span className="position-tie-symbol" aria-hidden="true">↔</span><span className="sr-only">tied</span></>}</span></td><td><strong>{student.name}</strong></td><td className="muted-cell">{student.admission}</td>{subject === "all" ? SUBJECTS.map((item, index) => <td className="numeric tabular" key={item.id}>{formatMark(subjectTotals?.[index] ?? null) || "—"}</td>) : <td className="numeric tabular">{score === null ? "—" : formatMark(score)}</td>}<td className="numeric tabular">{average === null ? "—" : `${formatMark(average)}%`}</td><td className="numeric">{missing ? <span className="missing-count">{missing}</span> : <span className="muted-cell">0</span>}</td><td><Tag tone={score === null ? "warning" : (average ?? score) >= 50 ? "success" : "danger"}>{score === null ? "Incomplete" : (average ?? score) >= 50 ? "Pass" : "Below pass"}</Tag></td></tr>)}</tbody></table></div>
+      <div className="results-table-wrap"><table className={`data-table results-table ${subject === "all" ? "all-subjects" : ""}`}><thead><tr><th>Position</th><th>Student</th><th>Adm.</th>{subject === "all" ? SUBJECTS.map((item) => <th className="numeric" key={item.id}>{item.short}</th>) : <th className="numeric">Total</th>}<th className="numeric">Average</th><th className="numeric">Missing</th><th>Standing</th></tr></thead><tbody>{rows.map(({ student, score, average, missing, position, tie, subjectTotals }) => <tr key={student.id}><td><Position position={position} tie={tie} /></td><td><strong>{student.name}</strong></td><td className="muted-cell">{student.admission}</td>{subject === "all" ? SUBJECTS.map((item, index) => <td className="numeric tabular" key={item.id}>{formatMark(subjectTotals?.[index] ?? null) || "—"}</td>) : <td className="numeric tabular">{score === null ? "—" : formatMark(score)}</td>}<td className="numeric tabular">{average === null ? "—" : `${formatMark(average)}%`}</td><td className="numeric">{missing ? <span className="missing-count">{missing}</span> : <span className="muted-cell">0</span>}</td><td><Tag tone={score === null ? "warning" : (average ?? score) >= 50 ? "success" : "danger"}>{score === null ? "Incomplete" : (average ?? score) >= 50 ? "Pass" : "Below pass"}</Tag></td></tr>)}</tbody></table></div>
       <div className="table-note"><span className="info-dot">i</span> {subject === "all" ? `Position is computed live from all ${SUBJECTS.length} subjects (combined average). ↔ means tied/shared position.` : subject === "math" ? "Position is computed live from Mathematics. Two students share position 2↔ at an average of 72.4%; the next position is 4. ↔ means tied/shared position." : `Position is computed live from ${SUBJECTS.find((item) => item.id === subject)?.name}. ↔ means tied/shared position.`}</div>
     </Panel>
     {showLockConfirm && <div className="confirm-scrim"><div className="confirm-card"><div className="confirm-icon"><LockKeyhole size={19} /></div><button className="close-dialog" type="button" aria-label="Close" onClick={() => setShowLockConfirm(false)}><X size={17} /></button><h2>Lock Term 2 results?</h2><p>All scores will become read-only. Report cards will change from DRAFT to FINAL, with the watermark removed.</p><div className="confirm-summary"><span>Missing scores</span><strong>0 · ready to lock</strong><span>Ranking rule</span><strong>Average · ties kept</strong></div><div className="confirm-actions"><SecondaryButton onClick={() => setShowLockConfirm(false)}>Review again</SecondaryButton><PrimaryButton icon={Lock} onClick={lockTerm}>Lock Term 2</PrimaryButton></div></div></div>}
@@ -543,27 +564,128 @@ function StudentsScreen({ students, showImport, setShowImport, setToast, onViewR
   </>;
 }
 
-function Analytics({ students, threshold, setThreshold }: { students: Student[]; threshold: number; setThreshold: (value: number) => void }) {
-  const [analyticsSubject, setAnalyticsSubject] = useState<RankSubject>("math");
-  const subjectName = analyticsSubject === "all" ? "All subjects" : SUBJECTS.find((item) => item.id === analyticsSubject)?.name;
-  const selectedRows = students.map((student) => {
-    if (analyticsSubject === "all") {
-      const totals = SUBJECTS.map((item) => getTotal(student.scores[item.id]));
-      return { student, total: totals.some((total) => total === null) ? null : Number((totals.reduce<number>((sum, total) => sum + (total ?? 0), 0) / SUBJECTS.length).toFixed(1)) };
+function analyticsStats(students: Student[], subject: RankSubject) {
+  const subjects = subject === "all" ? SUBJECTS.map(item => item.id) : [subject];
+  const rows = students.flatMap(student => {
+    let sum = 0;
+    for (const id of subjects) {
+      const total = getTotal(student.scores[id]);
+      if (total === null) return [];
+      sum += total;
     }
-    return { student, total: getTotal(student.scores[analyticsSubject]) };
-  }).filter((row): row is { student: Student; total: number } => row.total !== null);
-  const gradeCounts = ["A", "B", "C", "D", "E", "F"].map((grade) => ({ grade, count: selectedRows.filter((row) => getGrade(row.total) === grade).length }));
-  const selectedPassRate = selectedRows.length ? Math.round(selectedRows.filter((row) => row.total >= threshold).length / selectedRows.length * 100) : 0;
-  const highestStudent = [...selectedRows].sort((a, b) => b.total - a.total)[0];
-  const lowestStudent = [...selectedRows].sort((a, b) => a.total - b.total)[0];
-  const subjectStats = SUBJECTS.map((item) => { const totals = students.map((student) => getTotal(student.scores[item.id])).filter((value): value is number => value !== null); const avg = totals.reduce((sum, value) => sum + value, 0) / Math.max(totals.length, 1); return { ...item, avg }; }).sort((a, b) => b.avg - a.avg);
-  const below = selectedRows.filter(({ total }) => total < threshold);
-  const maxGrade = Math.max(...gradeCounts.map((item) => item.count), 1);
-  return <><SectionHeading title="Analytics" lede="Read the class data with the values printed beside each bar. No chart hides a number." action={<GlassSelect ariaLabel="Subject" value={analyticsSubject} onChange={setAnalyticsSubject} options={[{ id: "all", label: "All subjects", meta: `${SUBJECTS.length} subjects` }, ...SUBJECTS.map((item) => ({ id: item.id as RankSubject, label: item.name }))]} />} />
-    <div className="analytics-grid"><Panel title="Class average by subject" subtitle="Sorted highest to lowest · out of 100" className="analytics-bars">{subjectStats.map((item, index) => <div className="bar-row" key={item.id}><span className="bar-label">{item.name}</span><div className="bar-track"><i style={{ width: `${item.avg}%` }} className={index === 0 ? "strong" : ""} /></div><strong className="tabular">{item.avg.toFixed(1)}%</strong></div>)}</Panel>
-      <Panel title="Grade distribution" subtitle={`${subjectName} · ${selectedRows.length} shown`}>{gradeCounts.map(({ grade, count }) => <div className="grade-bar-row" key={grade}><span className={`grade grade-${grade.toLowerCase()}`}>{grade}</span><div className="grade-track"><i style={{ width: `${count / maxGrade * 100}%` }} /></div><span className="tabular">{count}</span><span className="muted-cell">{selectedRows.length ? Math.round(count / selectedRows.length * 100) : 0}%</span></div>)}<div className="analytics-key-values"><div><span>Pass mark</span><strong>{threshold}%</strong></div><div><span>Highest</span><strong>{highestStudent ? `${formatMark(highestStudent.total)} · ${highestStudent.student.name.split(",")[0]}` : "—"}</strong></div><div><span>Lowest</span><strong>{lowestStudent ? `${formatMark(lowestStudent.total)} · ${lowestStudent.student.name.split(",")[0]}` : "—"}</strong></div><div><span>At or above pass mark</span><strong>{selectedPassRate}%</strong></div></div></Panel></div>
-    <Panel title={`Below pass mark · ${below.length} students`} subtitle={`${subjectName} · change the threshold to review a different cut-off`} action={<label className="threshold-control"><span>Pass mark</span><input aria-label="Pass mark threshold" type="range" min="33" max="70" step="1" value={threshold} style={{ "--pass-fill": `${((threshold - 33) / 37) * 100}%` } as CSSProperties} onChange={(event) => setThreshold(Number(event.target.value))} /><strong className="tabular">{threshold}%</strong></label>}>{below.length ? <table className="data-table compact-table"><thead><tr><th>Student</th><th>Admission</th><th className="numeric">Total</th><th>Grade</th><th>Standing</th></tr></thead><tbody>{below.map(({ student, total }) => <tr key={student.id}><td><strong>{student.name}</strong></td><td className="muted-cell mono">{student.admission}</td><td className="numeric tabular">{total}</td><td><span className={`grade grade-${getGrade(total).toLowerCase()}`}>{getGrade(total)}</span></td><td><Tag tone="danger">Below {threshold}%</Tag></td></tr>)}</tbody></table> : <div className="empty-success"><Check size={18} /> Everyone shown is at or above the {threshold}% pass mark.</div>}</Panel>
+    // Match the one-decimal scores used for class rankings, including ties.
+    return [{ student, total: Number((sum / subjects.length).toFixed(1)) }];
+  });
+  const totals = rows.map(row => row.total);
+  const avg = rows.length ? totals.reduce((sum, total) => sum + total, 0) / rows.length : null;
+  const highest = Math.max(...totals);
+  const lowest = Math.min(...totals);
+  const leaders = rows.filter(row => row.total === highest);
+  const lowestRows = rows.filter(row => row.total === lowest);
+  return { rows, avg, leaders, lowestRows };
+}
+
+function PassMarkControl({ threshold, setThreshold }: { threshold: number; setThreshold: (value: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const valid = (value: string) => /^\d{1,3}$/.test(value) && Number(value) <= 100;
+  const invalid = draft !== null && draft !== "" && !valid(draft);
+  return <div className="threshold-control">
+    <label htmlFor="analytics-pass-mark">Pass mark</label>
+    <input aria-label="Pass mark threshold" type="range" min="0" max="100" step="1" value={threshold}
+      aria-valuetext={`${threshold}%`} style={{ "--pass-fill": `${threshold}%` } as CSSProperties}
+      onChange={event => { setDraft(null); setThreshold(event.currentTarget.valueAsNumber); }} />
+    <div className="threshold-field">
+      <input id="analytics-pass-mark" type="number" min="0" max="100" step="1" inputMode="numeric"
+        aria-invalid={invalid} value={draft ?? threshold} onFocus={event => event.currentTarget.select()}
+        onChange={event => {
+          const value = event.currentTarget.value;
+          setDraft(value);
+          if (valid(value)) setThreshold(Number(value));
+        }}
+        onKeyDown={event => {
+          if (event.key === "Enter" || event.key === "Escape") event.currentTarget.blur();
+        }}
+        onBlur={() => setDraft(null)} />
+      <span aria-hidden="true">%</span>
+      {invalid && <span className="threshold-error" role="alert">Use a whole number from 0 to 100.</span>}
+    </div>
+  </div>;
+}
+
+function Analytics({ students, threshold, setThreshold }: { students: Student[]; threshold: number; setThreshold: (value: number) => void }) {
+  const [subject, setSubject] = useState<RankSubject>("math");
+  const subjectStats = useMemo(() => SUBJECTS.map(item => ({ ...item, ...analyticsStats(students, item.id) }))
+    .sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1)), [students]);
+  const selected = subjectStats.find(item => item.id === subject);
+  const { rows, leaders, lowestRows } = selected ?? analyticsStats(students, "all");
+  const subjectName = selected?.name ?? "All subjects";
+  const excluded = students.length - rows.length;
+  const gradeCounts = ["A", "B", "C", "D", "E", "F"].map(grade => ({ grade, count: rows.filter(row => getGrade(row.total) === grade).length }));
+  const maxGrade = Math.max(...gradeCounts.map(item => item.count), 1);
+  const ranked = rankRows(rows, row => row.total);
+  const passing = ranked.filter(row => row.total >= threshold);
+  const passRate = rows.length ? `${Math.round(passing.length / rows.length * 100)}%` : "—";
+  const highlights = [{ label: "Highest", group: leaders }, { label: "Lowest", group: lowestRows }];
+
+  return <>
+    <SectionHeading title="Analytics" lede="Compare subject averages, grades and student rankings." />
+    <div className="analytics-grid">
+      <Panel title="Subject performance" subtitle="Sorted by class average · scores out of 100" className="analytics-bars">
+        <div className="subject-stats-head" aria-hidden="true">
+          <span>Subject</span><span>Class average</span><span>Top student</span><span>Score</span>
+        </div>
+        {subjectStats.map(item => <button type="button" className="bar-row" key={item.id}
+          aria-pressed={subject === item.id} onClick={() => setSubject(item.id)}>
+          <span className="bar-label">{item.name}</span>
+          <span className="subject-avg">
+            <span className="bar-track"><i style={{ width: `${item.avg ?? 0}%` }} className={subject === item.id ? "strong" : ""} /></span>
+            <strong className="tabular"><span className="sr-only">Class average </span>{item.avg === null ? "—" : `${item.avg.toFixed(1)}%`}</strong>
+          </span>
+          <span className="subject-leaders">
+            {item.leaders.length ? <><span className="sr-only">Top student: </span>
+              {item.leaders.map(({ student }) => <span key={student.id}>{student.name}</span>)}</> : "No complete scores"}
+          </span>
+          <strong className="tabular">{item.leaders.length ? formatMark(item.leaders[0].total) : "—"}</strong>
+        </button>)}
+      </Panel>
+      <Panel title="Grade distribution" className="grade-summary" subtitle={`${subjectName} · ${rows.length} shown${excluded ? ` · ${excluded} incomplete` : ""}`}>
+        <dl className="score-highlights" aria-live="polite">
+          {highlights.map(({ label, group }) => <div key={label}>
+            <dt>{label}</dt>
+            <dd className="highlight-score tabular">{group.length ? formatMark(group[0].total) : "—"}</dd>
+            <dd className="highlight-names">{group.map(({ student }) => <span key={student.id}>{student.name}</span>)}</dd>
+          </div>)}
+        </dl>
+        {gradeCounts.map(({ grade, count }) => <div className="grade-bar-row" key={grade}>
+          <span className={`grade grade-${grade.toLowerCase()}`}>{grade}</span>
+          <div className="grade-track"><i style={{ width: `${count / maxGrade * 100}%` }} /></div>
+          <span className="tabular">{count}</span><span className="muted-cell">{rows.length ? `${Math.round(count / rows.length * 100)}%` : "—"}</span>
+        </div>)}
+        <div className="analytics-key-values">
+          <div><span>Pass mark</span><strong>{threshold}%</strong></div>
+          <div><span>At or above pass mark</span><strong>{passRate}</strong></div>
+        </div>
+      </Panel>
+    </div>
+    <Panel title={`Student rankings · ${passing.length} ${passing.length === 1 ? "student" : "students"}`}
+      subtitle={`${subjectName} · ${passing.length} of ${ranked.length} at or above ${threshold}%`}
+      action={<div className="analytics-controls">
+        <GlassSelect<RankSubject> ariaLabel="Ranking subject" className="analytics-subject" value={subject} onChange={setSubject}
+          options={[{ id: "all", label: "All subjects" }, ...SUBJECTS.map(item => ({ id: item.id, label: item.name }))]} />
+        <PassMarkControl threshold={threshold} setThreshold={setThreshold} />
+      </div>}>
+      {!rows.length ? <p className="muted-note">No complete results for {subjectName} yet.</p>
+        : !passing.length ? <p className="muted-note">No students reached {threshold}%.</p>
+        : <table className="data-table compact-table analytics-rankings" aria-label={`${subjectName} student rankings`}>
+          <thead><tr><th>Position</th><th>Student</th><th>Admission</th><th className="numeric" aria-sort="descending">{selected ? "Total" : "Average"} <span aria-hidden="true">↓</span></th><th>Grade</th></tr></thead>
+          <tbody>{passing.map(({ student, total, position, tie }) => <tr key={student.id}>
+            <td><Position position={position} tie={tie} /></td>
+            <td><strong>{student.name}</strong></td><td className="muted-cell mono">{student.admission}</td>
+            <td className="numeric tabular">{formatMark(total)}</td>
+            <td><span className={`grade grade-${getGrade(total).toLowerCase()}`}>{getGrade(total)}</span></td>
+          </tr>)}</tbody>
+        </table>}
+    </Panel>
   </>;
 }
 

@@ -214,7 +214,6 @@ button:disabled { cursor: not-allowed !important; }
 .subject-tab small { color: #89939f; font-size: 9px; font-variant-numeric: tabular-nums; }
 .subject-tab.active { color: var(--color-primary-strong); border-bottom-color: var(--color-primary); font-weight: 650; }
 .subject-tab.active small { color: var(--color-primary); }
-.tab-warning { position: absolute; top: 11px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: #be811c; }
 .grid-top-actions { display: flex; align-items: center; gap: 9px; }
 .grid-top-actions .button { min-height: 28px; font-size: 10px; }
 .class-pill { padding: 4px 7px; border-radius: 4px; background: #f3f4f3; color: #647080; font-size: 9px; white-space: nowrap; }
@@ -278,7 +277,7 @@ button:disabled { cursor: not-allowed !important; }
 .footnote-right { margin-left: auto; color: #80520d; }
 .annotation-note { display: flex; align-items: center; gap: 7px; margin-top: 12px; color: #6c6459; font-size: 10px; }
 .annotation-note svg { color: #70604c; }
-.compact .score-table td { height: 31px; }
+.compact .score-table td { height: 32px; }
 .compact .score-input { height: 25px; }
 .entry-mode-page { min-height: 100vh; background: var(--color-surface-2); }
 .entry-mode-header { height: 58px; display: flex; align-items: center; gap: 11px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--color-border); }
@@ -882,7 +881,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .subject-tab:hover { background: transparent; color: #fafafa; }
 .subject-tab.active { background: transparent; border: 0; border-bottom: 2px solid #fafafa; color: #fafafa; font-weight: 600; box-shadow: none; }
 .subject-tab.active small { color: #a1a1aa; }
-.tab-warning { background: #f59e0b; box-shadow: none; }
 .class-pill { background: transparent; border: 1px solid #26272c; border-radius: 6px; color: #a1a1aa; font-weight: 500; }
 
 /* score grid */
@@ -1299,7 +1297,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 .subject-tab.active { background: linear-gradient(120deg,#f4f5f7,#c9cdd3 42%,#e8eaed 58%,#9aa0ab); color: #14161a; border-color: rgba(255,255,255,.45); font-weight: 700; box-shadow: 0 10px 22px -12px rgba(255,255,255,.55), inset 0 1px 0 #ffffff; }
 .subject-tab.active small { color: #3a3f47; font-weight: 700; }
 .subject-tab small { color: #596273; }
-.tab-warning { background: #f5a83d; box-shadow: 0 0 0 3px rgba(245,168,61,.3); }
 .class-pill { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.10); border-radius: 99px; color: #c3c9d4; font-weight: 600; }
 
 /* score grid — graphite metal header */
@@ -1511,7 +1508,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 
 /* matching quiet details elsewhere */
 .nav-count { background: rgba(245,168,61,.13); color: #fcd34d; border: 1px solid rgba(245,168,61,.28); box-shadow: none; }
-.tab-warning { box-shadow: none; width: 6px; height: 6px; }
 .missing-count { background: transparent; box-shadow: none; color: #f5a83d; font-size: 11px; font-weight: 700; }
 .position-chip { border-radius: 8px; }
 .keyboard-hints kbd, .grid-legend kbd { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.14); border-bottom-width: 1px; color: #c3c9d4; }
@@ -1552,7 +1548,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
 /* counts: bare numbers */
 .nav-count { background: transparent; border: 0; box-shadow: none; color: #f5a83d; font-size: 11px; font-weight: 700; min-width: 0; height: auto; padding: 0; font-variant-numeric: tabular-nums; }
 .missing-count { background: transparent; box-shadow: none; }
-.tab-warning { display: none; }
 .status-indicator { display: none; }
 .grid-legend i { display: none; }
 .grid-legend { gap: 14px; }
@@ -2047,7 +2042,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .app-shell.refinements:has(.score-table) .screen-content,
 .app-shell.refinements:has(.results-table) .screen-content { background: rgb(10 11 13 / 45%); }
 .app-shell.refinements .grid-panel-top { overflow-x: auto; scrollbar-width: thin; }
-.app-shell.refinements .subject-tabs { flex-wrap: nowrap; }
+.app-shell.refinements .subject-tabs { flex-wrap: nowrap; min-width: max-content; }
 .app-shell.refinements .subject-tab { flex: 0 0 auto; }
 .app-shell.refinements .screen-content.score-screen { padding-top: 12px; }
 /* Remaining refinements — still gated by .refinements; sidebar/typography untouched. */

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GlassSelect } from "./GlassSelect";
 
 export type UnlockRequest = {
   kind: "unlock-request";
@@ -45,7 +46,11 @@ export function RequestUnlock({ onClose, onSend }: { onClose: () => void; onSend
       <p>Ask the class teacher to reopen the results. This request will not change scores.</p>
       <div className="unlock-context">Grace Model School · Primary 5<br />2026/27 · Term 2 · Mathematics</div>
       <label>Your name<input value={name} maxLength={100} onChange={e => setName(e.target.value)} autoFocus /></label>
-      <label>Reason<select value={reason} onChange={e => setReason(e.target.value)}>{reasons.map(item => <option key={item}>{item}</option>)}</select></label>
+      <div className="reason-field">
+        <label htmlFor="unlock-reason">Reason</label>
+        <GlassSelect id="unlock-reason" ariaLabel="Reason" value={reason} onChange={setReason}
+          options={reasons.map(item => ({ id: item, label: item }))} />
+      </div>
       <label>Explanation {reason === "Other" ? "(required)" : "(optional)"}<textarea value={explanation} maxLength={500} onChange={e => setExplanation(e.target.value)} rows={3} /></label>
       <p className="unlock-note">Demo only: requests stay in this browser session and are not sent over the internet. Do not include student details.</p>
       <div className="confirm-actions"><button type="button" className="button button-secondary" onClick={onClose}>Cancel</button><button type="button" className="button button-primary" disabled={!name.trim() || (reason === "Other" && !explanation.trim())} onClick={sendRequest}>Send request (demo)</button></div>

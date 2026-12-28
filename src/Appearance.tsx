@@ -30,29 +30,26 @@ function readPreference(): Preference {
   return "light";
 }
 
-function syncReveal(reveal: Reveal, button: HTMLButtonElement) {
-  const sweep = document.getAnimations().find(a => a instanceof CSSAnimation && a.animationName === "reveal-silver");
-  if (!sweep) return;
-  const glyph = button.getAnimations({ subtree: true });
-  reveal.sweep = sweep;
-  reveal.ink = glyph.find(a => a instanceof CSSAnimation && a.animationName === "theme-ink");
-
-  // The first GPU paint can miss several frames. Keep the native animations on the
-  // same clock, only shifting it after a stall so the blend doesn't jump ahead.
-  const animations = [sweep, ...glyph];
+// A cold GPU can take longer to paint the two snapshots than the entire reveal.
+// If it skipped the opening frames, finish with one short sweep. Never stretch
+// the duration for ordinary dropped frames or interfere with a reversal.
+function guardFirstPaint(sweep: Animation, glyph: Animation[]) {
   let previous = 0;
-  const frame = (now: number) => {
-    if (sweep.playState !== "running" || document.hidden) return;
-    const elapsed = now - previous;
-    if (previous && elapsed > 60 && !sweep.pending) {
-      for (const animation of animations) {
-        if (typeof animation.startTime === "number") animation.startTime += elapsed - 33;
+  const check = (now: number) => {
+    if (document.hidden || sweep.playbackRate !== 1 || sweep.playState === "idle" || sweep.playState === "paused") return;
+    if (previous && now - previous > 150) {
+      for (const animation of [sweep, ...glyph]) {
+        if (animation.playState === "idle" || typeof animation.startTime !== "number") continue;
+        const time = Math.max(0, previous - animation.startTime) + 45;
+        animation.playbackRate = 1.5;
+        animation.currentTime = time;
       }
+      return;
     }
     previous = now;
-    requestAnimationFrame(frame);
+    if (Number(sweep.currentTime) < 100) requestAnimationFrame(check);
   };
-  requestAnimationFrame(frame);
+  requestAnimationFrame(check);
 }
 
 export function useAppearance() {
@@ -143,7 +140,7 @@ export function useAppearance() {
       // A second click can supersede this one before the first snapshot is ready.
       if (reveal.current?.transition === transition) flushSync(commit);
     });
-    const active = { transition, target };
+    const active: Reveal = { transition, target };
     reveal.current = active;
 
     // Chromium can route clicks on the snapshot to <html>. Only forward hits on the toggle.
@@ -155,8 +152,14 @@ export function useAppearance() {
     };
     root.addEventListener("click", onSnapshotClick);
 
-    // A resize or interruption can skip the animation while still committing the theme.
-    transition.ready.then(() => syncReveal(active, button), () => {});
+    // Retain both handles so a second click can reverse them together.
+    transition.ready.then(() => {
+      if (reveal.current !== active) return;
+      const glyph = button.getAnimations({ subtree: true });
+      active.sweep = document.getAnimations().find(a => a instanceof CSSAnimation && a.animationName === "reveal-silver");
+      active.ink = glyph.find(a => a instanceof CSSAnimation && a.animationName === "theme-ink");
+      if (active.sweep) guardFirstPaint(active.sweep, glyph);
+    }, () => {});
     const finish = () => {
       root.removeEventListener("click", onSnapshotClick);
       if (reveal.current?.transition === transition) clearReveal();
