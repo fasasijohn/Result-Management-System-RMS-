@@ -49,6 +49,34 @@ function initials(name: string) {
   return name.split(/[ ,]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("");
 }
 
+function downloadResultsCsv(students: Student[], subject: RankSubject) {
+  const subjects = subject === "all" ? SUBJECTS : SUBJECTS.filter((item) => item.id === subject);
+  const header = ["Admission no.", "Student", ...subjects.map((item) => item.name), "Average", "Grade"];
+  const rows = students.map((student) => {
+    const totals = subjects.map((item) => getTotal(student.scores[item.id]));
+    const complete = totals.every((total) => total !== null);
+    const average = complete
+      ? Number((totals.reduce((sum, total) => sum + (total ?? 0), 0) / totals.length).toFixed(1))
+      : null;
+    return [
+      student.admission,
+      student.name,
+      ...totals.map((total) => total === null ? "" : String(total)),
+      average === null ? "" : `${average}%`,
+      getGrade(average === null ? null : Math.round(average)),
+    ];
+  });
+  const csv = [header, ...rows]
+    .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
+    .join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `grace-results-${subject === "all" ? "all-subjects" : subject}.csv`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function subjectProgress(students: Student[], id: SubjectId) {
   const total = students.length * COMPONENTS.length;
   const missing = students.reduce((count, student) =>
@@ -493,7 +521,7 @@ function Results({ students, rows, basis, setBasis, subject, onSubject, totalMis
 }) {
   const missingRows = students.filter((student) => SUBJECTS.some((item) => student.scores[item.id].some((mark) => mark === null)));
   return <>
-    <SectionHeading title="Class results" lede="Review positions before locking Term 2. The school ranking rule stays visible beside the table." action={<GlassSelect ariaLabel="Subject" value={subject} onChange={onSubject} options={[{ id: "all", label: "All subjects", meta: `${SUBJECTS.length} subjects` }, ...SUBJECTS.map((item) => ({ id: item.id as RankSubject, label: item.name }))]} />} />
+    <SectionHeading title="Class results" lede="Review positions before locking Term 2. The school ranking rule stays visible beside the table." action={<div className="button-row"><SecondaryButton icon={Download} onClick={() => downloadResultsCsv(students, subject)}>Export CSV</SecondaryButton><GlassSelect ariaLabel="Subject" value={subject} onChange={onSubject} options={[{ id: "all", label: "All subjects", meta: `${SUBJECTS.length} subjects` }, ...SUBJECTS.map((item) => ({ id: item.id as RankSubject, label: item.name }))]} /></div>} />
     <div className="results-rule"><div className="segmented basis-control"><button type="button" className={basis === "average" ? "selected" : ""} onClick={() => setBasis("average")}>Average</button><button type="button" className={basis === "total" ? "selected" : ""} onClick={() => setBasis("total")}>Total</button></div><div><strong>{basis === "average" ? "Average" : "Total"} basis</strong><span>School setting · ties share a position</span></div><div className="results-rule-spacer" />{locked ? <Tag tone="locked">Term locked</Tag> : <button type="button" className="button button-primary" disabled={totalMissing > 0} onClick={() => setShowLockConfirm(true)}><Lock size={15} /> Lock Term 2</button>}</div>
     {totalMissing > 0 && !locked && <div className="lock-reason"><TriangleAlert size={17} /><div><strong>Cannot lock yet — {totalMissing} missing scores</strong><span>Fill each dashed cell before confirming results. Missing and Absent are different states.</span></div><button type="button" onClick={() => { const first = missingRows[0]; onSubject(first?.scores.math.includes(null) ? "math" : "science"); navigate("entry"); }}>Fix missing scores <ArrowRight size={14} /></button></div>}
     {locked && <div className="lock-success"><LockKeyhole size={16} /><span>Term 2 is locked. Scores are read-only and the report cards are final.</span><button type="button" onClick={() => navigate("final")}>View final card <ArrowRight size={14} /></button></div>}
